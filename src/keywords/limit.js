@@ -205,20 +205,21 @@ function addLimitKeyword(ajv) {
               ? undefined
               : getCxt(inclusiveKeyword);
 
-          limitFailCode = (fmt) =>
+          const limit = limitCxt
+            ? _`typeof ${value} == "boolean" ? ${limitCxt.schemaCode} : ${value}`
+            : value;
+
+          // A flag that turns the comparison off skips the whole check, the format checks included
+          wrapFailCode = (failCode) =>
             _`typeof ${value} == "boolean" ? ${
               limitCxt
-                ? _`${value} && (${checkLimit(
-                    limitCxt,
-                    compareCode(fmt, limitCxt.schemaCode),
-                  )})`
+                ? _`${value} && (${checkLimit(limitCxt, failCode)})`
                 : _`false`
-            } : ${compareCode(fmt, value)}`;
+            } : (${failCode})`;
+          limitFailCode = (fmt) => compareCode(fmt, limit);
 
           if (limitCxt) {
-            cxt.setParams({
-              limit: _`typeof ${value} == "boolean" ? ${limitCxt.schemaCode} : ${value}`,
-            });
+            cxt.setParams({ limit });
           }
         }
 

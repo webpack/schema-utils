@@ -185,6 +185,38 @@ describe("format limits with $data", () => {
       ).toContain("configuration.value should be < 1");
     });
 
+    it.each([
+      ["false", false, {}],
+      ["true without a limit", true, {}],
+      [
+        "true with a missing $data limit",
+        true,
+        { formatMaximum: { $data: "1/limit" } },
+      ],
+    ])(
+      "should skip the check with a $data format and a $data flag that is %s",
+      async (name, exclusive, limit) => {
+        const schema = {
+          type: "object",
+          properties: {
+            format: {},
+            exclusive: {},
+            limit: {},
+            value: {
+              type: "string",
+              format: { $data: "1/format" },
+              formatExclusiveMaximum: { $data: "1/exclusive" },
+              ...limit,
+            },
+          },
+        };
+        const value = { format: "email", exclusive, value: "a@b.c" };
+
+        expect(getMessage(schema, value)).toBeUndefined();
+        expect((await getCheck(schema))(value)).toBe(true);
+      },
+    );
+
     it("should skip a missing $data limit with a $data format", async () => {
       const schema = {
         type: "object",
