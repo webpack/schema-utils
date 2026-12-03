@@ -626,13 +626,15 @@ function resolveUri(base, uri) {
 
   try {
     // A relative base, i.e. `$id: "options.json"`, is resolved against a placeholder origin that
-    // is taken off again, so `#item` against `options.json` is `options.json#item`
+    // is taken off again, so `#item` against `options.json` is `options.json#item`, and the
+    // leading slash of a root-relative base is kept, `/options.json` stays `/options.json`
     const resolved = new URL(uri, new URL(base, RELATIVE_BASE)).href;
+    const prefix = base.startsWith("/")
+      ? RELATIVE_BASE.slice(0, -1)
+      : RELATIVE_BASE;
 
     return stripEmptyFragment(
-      resolved.startsWith(RELATIVE_BASE)
-        ? resolved.slice(RELATIVE_BASE.length)
-        : resolved,
+      resolved.startsWith(prefix) ? resolved.slice(prefix.length) : resolved,
     );
   } catch (_err) {
     return uri;

@@ -193,8 +193,9 @@ function addLimitKeyword(ajv) {
 
           const limitCxt = getCxt(inclusiveKeyword);
 
-          limitFailCode = (fmt) =>
-            checkLimit(limitCxt, compareCode(fmt, limitCxt.schemaCode));
+          // A missing `$data` limit skips the whole check, the format checks included
+          wrapFailCode = (failCode) => checkLimit(limitCxt, failCode);
+          limitFailCode = (fmt) => compareCode(fmt, limitCxt.schemaCode);
           cxt.setParams({ limit: /** @type {Code} */ (limitCxt.schemaCode) });
         } else if (cxt.$data) {
           // `$data` can be a flag as well as a limit, it is only known when validating

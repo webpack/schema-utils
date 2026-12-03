@@ -8,6 +8,22 @@ import parseJson from "../src/util/json";
 
 import { load } from "./helpers/precompiled";
 
+/**
+ * `fs.rmSync` needs Node.js 14.14.0
+ * @param {string} target file or directory to remove
+ */
+function remove(target) {
+  if (fs.lstatSync(target).isDirectory()) {
+    for (const name of fs.readdirSync(target)) {
+      remove(path.join(target, name));
+    }
+
+    fs.rmdirSync(target);
+  } else {
+    fs.unlinkSync(target);
+  }
+}
+
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */
 
@@ -168,6 +184,26 @@ describe("format limits with $data", () => {
         getMessage(dataLimit, { flag: true, limit: 1, value: "2021-01-01" }),
       ).toContain("configuration.value should be < 1");
     });
+
+    it("should skip a missing $data limit with a $data format", async () => {
+      const schema = {
+        type: "object",
+        properties: {
+          format: {},
+          limit: {},
+          value: {
+            type: "string",
+            format: { $data: "1/format" },
+            formatMaximum: { $data: "1/limit" },
+            formatExclusiveMaximum: true,
+          },
+        },
+      };
+      const value = { format: "email", value: "a@b.c" };
+
+      expect(getMessage(schema, value)).toBeUndefined();
+      expect((await getCheck(schema))(value)).toBe(true);
+    });
   });
 });
 
@@ -218,6 +254,10 @@ describe("undefinedAsNull", () => {
     [
       "a keyword failing before it",
       { const: 5, undefinedAsNull: true, enum: [null, 5] },
+    ],
+    [
+      "a key that is not an annotation",
+      { undefinedAsNull: true, enum: [null, 0], "x-note": "not stripped" },
     ],
   ])("should not set null for another branch with %s", async (name, branch) => {
     const schema = {
@@ -286,7 +326,7 @@ describe("precompile", () => {
   });
 
   afterEach(() => {
-    fs.rmSync(dir, { recursive: true, force: true });
+    remove(dir);
   });
 
   /**
@@ -489,29 +529,43 @@ describe("precompile", () => {
     expect(check({ b: "a" })).toBe(false);
   });
 
-  it("should write valid code for file names with a double quote", async () => {
-    write(
-      'we"ird/de"fs.json',
-      JSON.stringify({
-        definitions: {
-          Name: {
-            anyOf: [
-              { type: "string" },
-              { type: "array", items: { $ref: "#/definitions/Name" } },
-            ],
-          },
+  it("should keep an $id a kept pointer runs through", async () => {
+    const schema = {
+      $id: "http://example.com/schemas/root.json",
+      type: "object",
+      properties: { a: { $ref: "#/components/Scoped/definitions/Value" } },
+      components: {
+        Scoped: {
+          $id: "nested/",
+          description: "Dropped",
+          definitions: { Value: { $ref: "value.json" } },
         },
-      }),
-    );
+      },
+    };
+    /** @type {Record<string, EXPECTED_ANY>} */
+    const files = {
+      "http://example.com/schemas/nested/value.json": { type: "string" },
+      "http://example.com/schemas/value.json": { type: "number" },
+    };
+    const code = await precompile(schema, {
+      loadSchema: async (uri) => files[uri],
+    });
+    const check = load(code);
+
+    expect(check({ a: "a" })).toBe(true);
+    expect(check({ a: 1 })).toBe(false);
+    expect(code).not.toMatch(/Dropped/);
+  });
+
+  it("should keep $ref targets of a file a file loaded later points to", async () => {
+    write("b.json", JSON.stringify({ $ref: "options.json#/components/Name" }));
 
     const schemaPath = write(
-      'we"ird/opt"ions.json',
+      "options.json",
       JSON.stringify({
         type: "object",
-        properties: {
-          name: { $ref: "de%22fs.json#/definitions/Name" },
-          self: { $ref: "#" },
-        },
+        properties: { a: { $ref: "b.json" } },
+        components: { Name: { type: "string" } },
       }),
     );
 
@@ -520,11 +574,54 @@ describe("precompile", () => {
       error: [],
     });
 
-    const check = loadFile(path.join(dir, 'we"ird/opt"ions.check.js'));
+    const check = loadFile(path.join(dir, "options.check.js"));
 
-    expect(check({ name: ["a", ["b"]] })).toBe(true);
-    expect(check({ name: 1 })).toBe(false);
+    expect(check({ a: "a" })).toBe(true);
+    expect(check({ a: 1 })).toBe(false);
   });
+
+  // A double quote is not allowed in file names on Windows
+  (process.platform === "win32" ? describe.skip : describe)(
+    "file names with a double quote",
+    () => {
+      it("should write valid code", async () => {
+        write(
+          'we"ird/de"fs.json',
+          JSON.stringify({
+            definitions: {
+              Name: {
+                anyOf: [
+                  { type: "string" },
+                  { type: "array", items: { $ref: "#/definitions/Name" } },
+                ],
+              },
+            },
+          }),
+        );
+
+        const schemaPath = write(
+          'we"ird/opt"ions.json',
+          JSON.stringify({
+            type: "object",
+            properties: {
+              name: { $ref: "de%22fs.json#/definitions/Name" },
+              self: { $ref: "#" },
+            },
+          }),
+        );
+
+        expect(await runCli(["precompile", schemaPath])).toEqual({
+          exitCode: 0,
+          error: [],
+        });
+
+        const check = loadFile(path.join(dir, 'we"ird/opt"ions.check.js'));
+
+        expect(check({ name: ["a", ["b"]] })).toBe(true);
+        expect(check({ name: 1 })).toBe(false);
+      });
+    },
+  );
 });
 
 describe("ValidationError", () => {
@@ -540,6 +637,26 @@ describe("ValidationError", () => {
       schema.definitions.Item,
     );
     expect(getMessage(schema, 1)).toContain("object { a?: string, … }");
+  });
+
+  it("should keep the leading slash of a relative $id", () => {
+    const schema = {
+      $id: "/options.json",
+      type: "object",
+      required: ["a"],
+      properties: { a: { $id: "#value", $ref: "#/definitions/value" } },
+      definitions: { value: { type: "string" } },
+    };
+
+    expect(
+      new ValidationError([], schema).getSchemaPart(
+        "#/definitions/value",
+        schema.properties.a,
+      ),
+    ).toBe(schema.definitions.value);
+    expect(getMessage(schema, {})).toContain(
+      "configuration misses the property 'a'. Should be:\n   string",
+    );
   });
 
   it("should keep a relative $id when the base cannot be resolved against", () => {

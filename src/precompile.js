@@ -315,6 +315,11 @@ function keepRefTargets(value, targets, keywords, documentTargets) {
     }
   }
 
+  // Ajv resolves a JSON pointer against the `$id`s it passes through
+  if (!Array.isArray(value) && typeof value.$id === "string") {
+    result.$id = value.$id;
+  }
+
   return result;
 }
 
@@ -395,6 +400,11 @@ function stripAnnotations(
       }
 
       result[key] = map;
+    } else if (key === "undefinedAsNull") {
+      // Decided on the whole schema, the keys stripped here can make it not accept `null`
+      result[key] =
+        Boolean(value) &&
+        require("./keywords/undefinedAsNull").acceptsNull(schema);
     } else {
       result[key] = value;
     }
@@ -517,28 +527,34 @@ async function precompile(schema, options = {}) {
   // branch of an `anyOf` stops at its first failing keyword, before `undefinedAsNull` sets a value
   // the next branch sees, so the check could accept a value the full validation rejects. A valid
   // value runs the same code either way.
-  const ajv = new Ajv({
-    strict: false,
-    allErrors: true,
-    $data: true,
-    messages: false,
-    code: {
-      source: true,
-      optimize: true,
-      esm,
-      formats: esm
-        ? _`${new Name(RUNTIME_BINDING)}.formats`
-        : _`require(${RUNTIME}).formats`,
-    },
-  });
+  const createAjv = () => {
+    const ajv = new Ajv({
+      strict: false,
+      allErrors: true,
+      $data: true,
+      messages: false,
+      code: {
+        source: true,
+        optimize: true,
+        esm,
+        formats: esm
+          ? _`${new Name(RUNTIME_BINDING)}.formats`
+          : _`require(${RUNTIME}).formats`,
+      },
+    });
 
-  ajvKeywords(ajv, ["patternRequired"]);
-  addFormats(ajv);
+    ajvKeywords(ajv, ["patternRequired"]);
+    addFormats(ajv);
 
-  const addLimitKeyword = require("./keywords/limit").default;
+    const addLimitKeyword = require("./keywords/limit").default;
 
-  addLimitKeyword(ajv);
-  addKeywords(ajv, Boolean(options.minify));
+    addLimitKeyword(ajv);
+    addKeywords(ajv, Boolean(options.minify));
+
+    return ajv;
+  };
+
+  const ajv = createAjv();
 
   const keywords = new Set([
     ...Object.keys(ajv.RULES.all),
@@ -550,15 +566,41 @@ async function precompile(schema, options = {}) {
 
   // Every pointer of every schema, a `$ref` in one file can point into another one
   const refTargets = collectRefTargets(schema, createRefTargets());
+  /** @type {Map<string, Promise<AnySchemaObject>>} */
+  const schemas = new Map();
+  /**
+   * @param {string} uri absolute URI of the schema
+   * @returns {Promise<AnySchemaObject>} schema
+   */
+  const loadOnce = (uri) => {
+    let loadedSchema = schemas.get(uri);
+
+    if (!loadedSchema) {
+      loadedSchema = loadSchema(uri);
+      schemas.set(uri, loadedSchema);
+    }
+
+    return loadedSchema;
+  };
+
+  // A file loaded later can point into one loaded before, which is stripped by then, so every
+  // file is loaded with the schemas as they are first, to know every pointer before stripping
+  const discoveryAjv = createAjv();
+
+  discoveryAjv.opts.loadSchema = async (uri) => {
+    const loadedSchema = await loadOnce(uri);
+
+    collectRefTargets(loadedSchema, refTargets);
+
+    return loadedSchema;
+  };
+
+  await discoveryAjv.compileAsync(schema);
 
   ajv.opts.loadSchema = async (uri) => {
     loaded.push(uri);
 
-    const loadedSchema = await loadSchema(uri);
-
-    collectRefTargets(loadedSchema, refTargets);
-
-    return stripAnnotations(loadedSchema, keywords, refTargets);
+    return stripAnnotations(await loadOnce(uri), keywords, refTargets);
   };
 
   const validate = await ajv.compileAsync(
