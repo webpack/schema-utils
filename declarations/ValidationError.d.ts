@@ -1,4 +1,17 @@
 export default ValidationError;
+/**
+ * An `anyOf` or `oneOf` error whose children are looked for, with the refs of its branches.
+ */
+export type ParentError = {
+  /**
+   * error
+   */
+  error: SchemaUtilErrorObject;
+  /**
+   * refs of the branches, extracted once
+   */
+  refs: string[];
+};
 export type JSONSchema6 = import("json-schema").JSONSchema6;
 export type JSONSchema7 = import("json-schema").JSONSchema7;
 export type Schema = import("./validate").Schema;
@@ -38,20 +51,42 @@ declare class ValidationError extends Error {
    * @type {number}
    */
   recursiveSchemas: number;
-  /** @type {Map<string, Schema> | undefined} */
-  schemaIds: Map<string, Schema> | undefined;
+  /** @type {{ ids: Map<string, Schema>, bases: Map<Schema, string> } | undefined} */
+  schemaIndex:
+    | {
+        ids: Map<string, Schema>;
+        bases: Map<Schema, string>;
+      }
+    | undefined;
   /**
-   * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with.
-   * @returns {Map<string, Schema>} schemas by URI
+   * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with, and the
+   * URI of the document every schema is in, the base its `$ref` is resolved against.
+   * @returns {{ ids: Map<string, Schema>, bases: Map<Schema, string> }} schemas by URI and URIs by schema
    */
-  getSchemaIds(): Map<string, Schema>;
+  getSchemaIndex(): {
+    ids: Map<string, Schema>;
+    bases: Map<Schema, string>;
+  };
   /**
    * Resolves a `$ref` of the schema: a JSON pointer, an anchor or the `$id` of a schema, with or
    * without a JSON pointer.
    * @param {string} ref ref
-   * @returns {Schema | undefined} schema, undefined when the ref cannot be resolved
+   * @param {Schema=} from schema with the `$ref`, it is resolved against the base URI of that one
+   * @returns {Schema | boolean | undefined} schema, undefined when the ref cannot be resolved
    */
-  getSchemaPart(ref: string): Schema | undefined;
+  getSchemaPart(
+    ref: string,
+    from?: Schema | undefined,
+  ): Schema | boolean | undefined;
+  /**
+   * Counts the parts the type of a schema is made of when they are joined by `&`, until there are
+   * more than `MAX_LEAF_TYPE_PARTS`. A shared definition is counted every time it is reached, the
+   * way it is formatted - two refs to the next definition at every level double the type.
+   * @param {Schema | boolean} schema schema
+   * @param {Set<Schema>} ancestors schemas the schema is nested in
+   * @returns {number} amount of parts, more than `MAX_LEAF_TYPE_PARTS` when there are too many to count
+   */
+  countTypeParts(schema: Schema | boolean, ancestors?: Set<Schema>): number;
   /**
    * Follows the `$ref` of a schema until it gets to one without, or to one it has already seen.
    * @param {Schema} schema schema

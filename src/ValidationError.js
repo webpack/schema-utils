@@ -78,15 +78,11 @@ function hasOwn(obj, key) {
 }
 
 /**
- * `JSON.stringify` that does not throw on a circular structure or a bigint, the data an error
- * carries is anything the user passed.
  * @param {EXPECTED_ANY} value value
+ * @param {EXPECTED_ANY[]} ancestors objects the replacer is currently nested in
  * @returns {string} stringified value
  */
-function safeStringify(value) {
-  /** @type {EXPECTED_ANY[]} */
-  const ancestors = [];
-
+function stringifyWithReplacer(value, ancestors) {
   return JSON.stringify(
     value,
     /**
@@ -122,6 +118,24 @@ function safeStringify(value) {
 }
 
 /**
+ * `JSON.stringify` that does not throw on a circular structure or a bigint, the data an error
+ * carries is anything the user passed.
+ * @param {EXPECTED_ANY} value value
+ * @returns {string} stringified value
+ */
+function safeStringify(value) {
+  /** @type {EXPECTED_ANY[]} */
+  const ancestors = [];
+
+  try {
+    return stringifyWithReplacer(value, ancestors);
+  } catch (_err) {
+    // i.e. a boxed bigint, `Object(1n)`, which `JSON.stringify` unboxes after the replacer
+    return '"[Unserializable]"';
+  }
+}
+
+/**
  * Removes the children that format to a message an earlier child already
  * produced. A schema can reach the same failure through more than one branch.
  *
@@ -137,17 +151,18 @@ function filterDuplicateChildren(children, getPath, format) {
     return children;
   }
 
-  /** @type {Map<string, SchemaUtilErrorObject[]>} */
+  // Positions, not error objects, the same object can be passed twice
+  /** @type {Map<string, number[]>} */
   const byPath = new Map();
 
-  for (const child of children) {
-    const path = getPath(child);
+  for (let i = 0; i < children.length; i++) {
+    const path = getPath(children[i]);
     const group = byPath.get(path);
 
     if (group) {
-      group.push(child);
+      group.push(i);
     } else {
-      byPath.set(path, [child]);
+      byPath.set(path, [i]);
     }
   }
 
@@ -155,7 +170,7 @@ function filterDuplicateChildren(children, getPath, format) {
     return children;
   }
 
-  /** @type {Set<SchemaUtilErrorObject>} */
+  /** @type {Set<number>} */
   const duplicates = new Set();
 
   for (const group of byPath.values()) {
@@ -166,11 +181,11 @@ function filterDuplicateChildren(children, getPath, format) {
     /** @type {Set<string>} */
     const seen = new Set();
 
-    for (const child of group) {
-      const message = format(child);
+    for (const index of group) {
+      const message = format(children[index]);
 
       if (seen.has(message)) {
-        duplicates.add(child);
+        duplicates.add(index);
       } else {
         seen.add(message);
       }
@@ -179,7 +194,7 @@ function filterDuplicateChildren(children, getPath, format) {
 
   return duplicates.size === 0
     ? children
-    : children.filter((child) => !duplicates.has(child));
+    : children.filter((child, index) => !duplicates.has(index));
 }
 
 /**
@@ -247,20 +262,35 @@ function isAtOrBelow(path, ancestorPath) {
 }
 
 /**
+ * An `anyOf` or `oneOf` error whose children are looked for, with the refs of its branches.
+ * @typedef {object} ParentError
+ * @property {SchemaUtilErrorObject} error error
+ * @property {string[]} refs refs of the branches, extracted once
+ */
+
+/**
+ * @param {SchemaUtilErrorObject} error `anyOf` or `oneOf` error
+ * @returns {ParentError} parent
+ */
+function toParentError(error) {
+  return { error, refs: extractRefs(error) };
+}
+
+/**
  * @param {SchemaUtilErrorObject} child child
- * @param {SchemaUtilErrorObject} parent `anyOf` or `oneOf` error
+ * @param {ParentError} parent `anyOf` or `oneOf` error
  * @returns {boolean} true when `child` is reported by a branch of `parent`
  */
 function isChildOf(child, parent) {
-  if (!isAtOrBelow(child.instancePath, parent.instancePath)) {
+  if (!isAtOrBelow(child.instancePath, parent.error.instancePath)) {
     return false;
   }
 
-  if (child.schemaPath.startsWith(parent.schemaPath)) {
+  if (child.schemaPath.startsWith(parent.error.schemaPath)) {
     return true;
   }
 
-  return extractRefs(parent).some((ref) => child.schemaPath.startsWith(ref));
+  return parent.refs.some((ref) => child.schemaPath.startsWith(ref));
 }
 
 /**
@@ -274,8 +304,8 @@ function isChildOf(child, parent) {
  * @returns {number} returns index of first child
  */
 function findAllChildren(children, end) {
-  /** @type {SchemaUtilErrorObject[]} */
-  const parents = [children[end]];
+  /** @type {ParentError[]} */
+  const parents = [toParentError(children[end])];
   let i = end - 1;
 
   while (i > -1) {
@@ -294,7 +324,7 @@ function findAllChildren(children, end) {
     }
 
     if (child.keyword === "anyOf" || child.keyword === "oneOf") {
-      parents.push(child);
+      parents.push(toParentError(child));
     }
 
     i -= 1;
@@ -579,6 +609,20 @@ const NON_SCHEMA_KEYWORDS = new Set([
   "required",
 ]);
 
+// Keywords whose values are maps of schemas by name, the names are not keywords
+const SCHEMA_MAP_KEYWORDS = new Set([
+  "properties",
+  "patternProperties",
+  "definitions",
+  "$defs",
+  "dependencies",
+  "dependentSchemas",
+]);
+
+// Every allOf part takes at least one character and " & ", so the type of a property made of more
+// parts than this is longer than `MAX_LEAF_TYPE_LENGTH` and is not listed
+const MAX_LEAF_TYPE_PARTS = 6;
+
 /**
  * @param {string} uri uri
  * @returns {string} uri without an empty fragment, `a.json#` and `a.json` are the same schema
@@ -748,8 +792,8 @@ class ValidationError extends Error {
      * @type {number}
      */
     this.recursiveSchemas = 0;
-    /** @type {Map<string, Schema> | undefined} */
-    this.schemaIds = undefined;
+    /** @type {{ ids: Map<string, Schema>, bases: Map<Schema, string> } | undefined} */
+    this.schemaIndex = undefined;
 
     const header = `Invalid ${this.baseDataPath} object. ${
       this.headerName
@@ -762,118 +806,211 @@ class ValidationError extends Error {
   }
 
   /**
-   * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with.
-   * @returns {Map<string, Schema>} schemas by URI
+   * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with, and the
+   * URI of the document every schema is in, the base its `$ref` is resolved against.
+   * @returns {{ ids: Map<string, Schema>, bases: Map<Schema, string> }} schemas by URI and URIs by schema
    */
-  getSchemaIds() {
-    if (this.schemaIds) {
-      return this.schemaIds;
+  getSchemaIndex() {
+    if (this.schemaIndex) {
+      return this.schemaIndex;
     }
 
     /** @type {Map<string, Schema>} */
     const ids = new Map();
+    /** @type {Map<Schema, string>} */
+    const bases = new Map();
     /** @type {Set<EXPECTED_ANY>} */
     const seen = new Set();
-    const rootId =
-      typeof this.schema.$id === "string"
-        ? stripEmptyFragment(this.schema.$id)
-        : "";
-    /** @type {[EXPECTED_ANY, string][]} */
-    const stack = [[this.schema, rootId]];
+    /**
+     * A node, the base URI of its parent and whether it is a map of schemas by name
+     * @type {[EXPECTED_ANY, string, boolean][]}
+     */
+    const stack = [[this.schema, "", false]];
+
+    /**
+     * @param {string} key URI
+     * @param {Schema} schema schema
+     */
+    const addId = (key, schema) => {
+      if (!ids.has(key)) {
+        ids.set(key, schema);
+      }
+    };
 
     while (stack.length > 0) {
-      const [schema, parentBase] = /** @type {[EXPECTED_ANY, string]} */ (
-        stack.pop()
-      );
+      const [node, parentBase, isMap] =
+        /** @type {[EXPECTED_ANY, string, boolean]} */ (stack.pop());
 
-      if (typeof schema !== "object" || schema === null || seen.has(schema)) {
+      if (typeof node !== "object" || node === null || seen.has(node)) {
         continue;
       }
 
-      seen.add(schema);
+      seen.add(node);
 
-      let base = parentBase;
-
-      if (!Array.isArray(schema)) {
-        const { $id, $anchor } = schema;
-
-        if (typeof $id === "string") {
-          const id = stripEmptyFragment($id);
-
-          base = resolveUri(parentBase, id);
-
-          for (const key of [id, base]) {
-            if (!ids.has(key)) {
-              ids.set(key, schema);
-            }
-          }
+      if (isMap || Array.isArray(node)) {
+        for (const key of Object.keys(node)) {
+          stack.push([node[key], parentBase, false]);
         }
 
-        if (typeof $anchor === "string") {
-          for (const key of [
-            `#${$anchor}`,
-            `${base.replace(/#.*$/, "")}#${$anchor}`,
-          ]) {
-            if (!ids.has(key)) {
-              ids.set(key, schema);
-            }
-          }
-        }
+        continue;
       }
 
-      for (const key of Object.keys(schema)) {
+      let base = parentBase;
+      const { $id, $anchor } = node;
+
+      if (typeof $id === "string") {
+        const id = stripEmptyFragment($id);
+
+        base = resolveUri(parentBase, id);
+        addId(id, node);
+        addId(base, node);
+      }
+
+      // `$id: "#name"` (draft-07) names the schema, it does not start a new document
+      const documentUri = base.replace(/#.*$/, "");
+
+      if (typeof $anchor === "string") {
+        addId(`#${$anchor}`, node);
+        addId(`${documentUri}#${$anchor}`, node);
+      }
+
+      if (!bases.has(node)) {
+        bases.set(node, documentUri);
+      }
+
+      for (const key of Object.keys(node)) {
         // Values, not schemas, an object in them can look like one
-        if (!Array.isArray(schema) && NON_SCHEMA_KEYWORDS.has(key)) {
+        if (NON_SCHEMA_KEYWORDS.has(key)) {
           continue;
         }
 
-        stack.push([schema[key], base]);
+        stack.push([node[key], documentUri, SCHEMA_MAP_KEYWORDS.has(key)]);
       }
     }
 
-    this.schemaIds = ids;
+    this.schemaIndex = { ids, bases };
 
-    return ids;
+    return this.schemaIndex;
   }
 
   /**
    * Resolves a `$ref` of the schema: a JSON pointer, an anchor or the `$id` of a schema, with or
    * without a JSON pointer.
    * @param {string} ref ref
-   * @returns {Schema | undefined} schema, undefined when the ref cannot be resolved
+   * @param {Schema=} from schema with the `$ref`, it is resolved against the base URI of that one
+   * @returns {Schema | boolean | undefined} schema, undefined when the ref cannot be resolved
    */
-  getSchemaPart(ref) {
-    const ids = this.getSchemaIds();
+  getSchemaPart(ref, from) {
+    const { ids, bases } = this.getSchemaIndex();
+    const rootUri = /** @type {string} */ (bases.get(this.schema));
+    const scope = (from && bases.get(from)) || rootUri;
     const hashIndex = ref.indexOf("#");
     const uri = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
     const fragment = hashIndex === -1 ? "" : ref.slice(hashIndex + 1);
 
+    let documentUri = scope;
     /** @type {Schema | undefined} */
-    let base = this.schema;
+    let document;
 
     if (uri.length > 0) {
-      const rootId =
-        typeof this.schema.$id === "string"
-          ? stripEmptyFragment(this.schema.$id)
-          : "";
+      documentUri = resolveUri(scope, uri);
+      document = ids.get(documentUri) || ids.get(uri);
+    } else {
+      document = scope === rootUri ? this.schema : ids.get(scope);
+    }
 
-      base = ids.get(uri) || ids.get(resolveUri(rootId, uri));
-
-      if (!base) {
-        return undefined;
-      }
+    if (!document) {
+      return undefined;
     }
 
     if (fragment.length === 0) {
-      return base;
+      return document;
     }
 
     if (fragment.charCodeAt(0) === 47 /* / */) {
-      return getByPointer(base, fragment);
+      return getByPointer(document, fragment);
     }
 
     // An anchor, `#name` with an `$id` (draft-07) or an `$anchor` (draft 2019-09)
-    return ids.get(ref) || ids.get(`#${fragment}`);
+    return (
+      ids.get(`${documentUri}#${fragment}`) ||
+      ids.get(ref) ||
+      ids.get(`#${fragment}`)
+    );
+  }
+
+  /**
+   * Counts the parts the type of a schema is made of when they are joined by `&`, until there are
+   * more than `MAX_LEAF_TYPE_PARTS`. A shared definition is counted every time it is reached, the
+   * way it is formatted - two refs to the next definition at every level double the type.
+   * @param {Schema | boolean} schema schema
+   * @param {Set<Schema>} ancestors schemas the schema is nested in
+   * @returns {number} amount of parts, more than `MAX_LEAF_TYPE_PARTS` when there are too many to count
+   */
+  countTypeParts(schema, ancestors = new Set()) {
+    if (
+      typeof schema !== "object" ||
+      schema === null ||
+      ancestors.has(schema)
+    ) {
+      return 1;
+    }
+
+    /** @type {(Schema | boolean)[]} */
+    let parts;
+
+    // The same order as in `formatSchema`
+    if (hasNotInSchema(schema) && !likeObject(schema)) {
+      parts = [schema.not];
+    } else if (
+      /** @type {Schema & { instanceof?: string }} */ (schema).instanceof ||
+      schema.enum ||
+      typeof schema.const !== "undefined"
+    ) {
+      return 1;
+    } else if (Array.isArray(schema.oneOf) || Array.isArray(schema.anyOf)) {
+      const items = /** @type {Schema[]} */ (schema.oneOf || schema.anyOf);
+
+      parts = items.length === 1 ? items : [];
+    } else if (Array.isArray(schema.allOf)) {
+      parts = /** @type {Schema[]} */ (schema.allOf);
+    } else if (/** @type {JSONSchema7} */ (schema).if) {
+      const {
+        if: ifValue,
+        then: thenValue,
+        else: elseValue,
+      } = /** @type {JSONSchema7} */ (schema);
+
+      parts = /** @type {Schema[]} */ (
+        [ifValue, thenValue, elseValue].filter(Boolean)
+      );
+    } else if (schema.$ref) {
+      const inner = this.getSchemaPart(schema.$ref, schema);
+
+      parts = inner && typeof inner === "object" ? [inner] : [];
+    } else {
+      return 1;
+    }
+
+    if (parts.length === 0) {
+      return 1;
+    }
+
+    ancestors.add(schema);
+
+    let count = 0;
+
+    for (const part of parts) {
+      count += this.countTypeParts(part, ancestors);
+
+      if (count > MAX_LEAF_TYPE_PARTS) {
+        break;
+      }
+    }
+
+    ancestors.delete(schema);
+
+    return count;
   }
 
   /**
@@ -887,7 +1024,7 @@ class ValidationError extends Error {
     let seen;
 
     while (schemaPart.$ref) {
-      const inner = this.getSchemaPart(schemaPart.$ref);
+      const inner = this.getSchemaPart(schemaPart.$ref, schemaPart);
 
       if (!inner || typeof inner !== "object") {
         break;
@@ -966,9 +1103,11 @@ class ValidationError extends Error {
     }
 
     if (schema.$ref) {
-      const inner = this.getSchemaPart(schema.$ref);
+      const inner = this.getSchemaPart(schema.$ref, schema);
 
-      return inner ? this.isCompositeSchema(inner, seen) : false;
+      return inner && typeof inner === "object"
+        ? this.isCompositeSchema(inner, seen)
+        : false;
     }
 
     if (
@@ -1134,7 +1273,7 @@ class ValidationError extends Error {
     }
 
     if (schema.$ref) {
-      const inner = this.getSchemaPart(schema.$ref);
+      const inner = this.getSchemaPart(schema.$ref, schema);
 
       return inner && typeof inner === "object"
         ? formatInnerSchema(inner)
@@ -1307,7 +1446,8 @@ class ValidationError extends Error {
         const type =
           propertySchema &&
           typeof propertySchema === "object" &&
-          !this.isCompositeSchema(propertySchema)
+          !this.isCompositeSchema(propertySchema) &&
+          this.countTypeParts(propertySchema) <= MAX_LEAF_TYPE_PARTS
             ? getLeafTypeName(formatInnerSchema(propertySchema))
             : "";
 

@@ -280,6 +280,111 @@ describe("ValidationError", () => {
 
     expect(message.match(/configuration should be a string/g)).toHaveLength(1);
   });
+
+  it("should not throw on a value that cannot be serialized", () => {
+    const message = getValidationMessage(
+      { type: "object", properties: { x: false } },
+      // eslint-disable-next-line no-undef
+      { x: { value: new Object(BigInt(1)) } },
+    );
+
+    expect(message).toContain('boolean schema is false ("[Unserializable]")');
+  });
+
+  it("should keep the first of the same child error passed twice", () => {
+    const child = {
+      keyword: "type",
+      instancePath: "",
+      schemaPath: "#/anyOf/0/type",
+      params: { type: "string" },
+      parentSchema: { type: "string" },
+    };
+    const parentSchema = { anyOf: [{ type: "string" }, { type: "number" }] };
+
+    const message = getMessage(() => {
+      throw new ValidationError(
+        [
+          /** @type {EXPECTED_ANY} */ ({
+            keyword: "anyOf",
+            instancePath: "",
+            schemaPath: "#/anyOf",
+            params: {},
+            schema: parentSchema.anyOf,
+            parentSchema,
+            children: [child, child],
+          }),
+        ],
+        parentSchema,
+      );
+    });
+
+    expect(message).toContain("configuration should be a string.");
+  });
+
+  it("should find an $id in a definition named like a keyword", () => {
+    expect(
+      getValidationMessage(
+        {
+          type: "object",
+          properties: { a: { $ref: "#item" } },
+          definitions: { const: { $id: "#item", type: "string" } },
+        },
+        1,
+      ),
+    ).toContain("object { a?: string, … }");
+  });
+
+  it("should resolve a $ref against the base URI of the schema it is in", () => {
+    expect(
+      getValidationMessage(
+        {
+          $id: "http://example.com/root.json",
+          type: "object",
+          definitions: { Item: { type: "number" } },
+          properties: {
+            list: {
+              $id: "nested/list.json",
+              type: "array",
+              items: { $ref: "#/definitions/Item" },
+              definitions: { Item: { type: "string" } },
+            },
+          },
+        },
+        { list: 1 },
+      ),
+    ).toContain("configuration.list should be an array:\n   [string, ...]");
+  });
+
+  it("should not expand an intersection of shared definitions to name a property type", () => {
+    /** @type {Record<string, EXPECTED_ANY>} */
+    const definitions = {};
+    const depth = 40;
+
+    for (let i = 0; i < depth; i++) {
+      definitions[`d${i}`] = {
+        allOf: [
+          { $ref: `#/definitions/d${i + 1}` },
+          { $ref: `#/definitions/d${i + 1}` },
+        ],
+      };
+    }
+
+    definitions[`d${depth}`] = { type: "string" };
+
+    expect(
+      getValidationMessage(
+        {
+          type: "object",
+          properties: {
+            a: { $ref: `#/definitions/d${depth - 1}` },
+            b: { $ref: "#/definitions/d0" },
+          },
+          definitions,
+        },
+        1,
+      ),
+    ).toContain("object { a?: string & string, b?, … }");
+  });
 });
 
 describe("validate", () => {
@@ -293,6 +398,11 @@ describe("validate", () => {
     expect(
       getValidationMessage({ $id: "same-id", type: "string" }, 1),
     ).toContain("configuration should be a string.");
+    // The last one is registered under the $id, for a ref to it
+    expect(() => validate({ $ref: "same-id" }, "a")).not.toThrow();
+    expect(getValidationMessage({ $ref: "same-id" }, 1)).toContain(
+      "configuration should be a string.",
+    );
   });
 
   it("should check the holes of a sparse array with a precompiled check", () => {
@@ -306,6 +416,29 @@ describe("validate", () => {
       getMessage(() => validate({ type: "object" }, options, undefined, check)),
     ).toContain("configuration[1] should be an object:");
     expect(check).toHaveBeenCalledWith(undefined);
+  });
+
+  it("should not replace an error thrown while validating with a missing ref error", () => {
+    const options = [
+      1,
+      {
+        get value() {
+          throw new Error("getter");
+        },
+      },
+    ];
+
+    expect(() =>
+      validate(
+        {
+          type: "object",
+          properties: { value: { type: "string" } },
+        },
+        options,
+        undefined,
+        () => false,
+      ),
+    ).toThrow("getter");
   });
 
   it("should report an invalid value of a precompiled schema with an external $ref it cannot load", () => {
@@ -360,6 +493,43 @@ describe("validate", () => {
       expect(
         getMessage(() => validate(schema, { name: 1 }, undefined, check)),
       ).toContain("configuration.name should be a string.");
+    });
+
+    it("should report a ref to a file that cannot be read", () => {
+      const schema = {
+        $id: pathToFileURL(path.join(dir, "options.json")).href,
+        type: "object",
+        properties: { name: { $ref: "./missing.json" } },
+      };
+
+      expect(
+        getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
+      ).toContain("It refers to the schema");
+
+      let error;
+
+      try {
+        validate(schema, { name: 1 });
+      } catch (err) {
+        error = err;
+      }
+
+      expect(error.missingRef).toMatch(/missing\.json$/);
+      expect(error.cause.code).toBe("ENOENT");
+    });
+
+    it("should load a file with a false schema", () => {
+      fs.writeFileSync(path.join(dir, "never.json"), "false");
+
+      const schema = {
+        $id: pathToFileURL(path.join(dir, "options.json")).href,
+        type: "object",
+        properties: { name: { $ref: "./never.json" } },
+      };
+
+      expect(
+        getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
+      ).toContain("configuration.name boolean schema is false");
     });
   });
 });
