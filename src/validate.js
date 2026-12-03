@@ -577,9 +577,8 @@ function validate(schema, options, configuration, check) {
   try {
     compiledSchema = compileSchema(schema);
   } catch (err) {
-    const { missingRef } = /** @type {Error & { missingRef?: string }} */ (
-      err instanceof Error ? err : {}
-    );
+    // `ajv` only throws errors
+    const { missingRef } = /** @type {Error & { missingRef?: string }} */ (err);
 
     // The precompiled check has already told that the value is invalid, the schema it was
     // precompiled from refers to a schema that cannot be loaded here (only files are) to tell why

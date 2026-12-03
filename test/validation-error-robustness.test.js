@@ -419,16 +419,21 @@ describe("validate", () => {
   });
 
   it("should not replace an error thrown while validating with a missing ref error", () => {
+    // Looks like the error of a missing ref, but it is thrown by the value, not by compiling
+    const getterError = Object.assign(new Error("getter"), {
+      missingRef: "https://example.com/name.json",
+    });
     const options = [
       1,
       {
         get value() {
-          throw new Error("getter");
+          throw getterError;
         },
       },
     ];
+    let error;
 
-    expect(() =>
+    try {
       validate(
         {
           type: "object",
@@ -437,8 +442,65 @@ describe("validate", () => {
         options,
         undefined,
         () => false,
+      );
+    } catch (err) {
+      error = err;
+    }
+
+    expect(error).toBe(getterError);
+  });
+
+  it("should only resolve schemas with a JSON pointer", () => {
+    const schema = { type: "object", properties: { a: { $ref: "#/type" } } };
+
+    expect(
+      new ValidationError([], schema).getSchemaPart("#/type"),
+    ).toBeUndefined();
+    expect(
+      new ValidationError([], { definitions: { No: false } }).getSchemaPart(
+        "#/definitions/No",
       ),
-    ).toThrow("getter");
+    ).toBe(false);
+  });
+
+  it("should resolve a percent-encoded JSON pointer", () => {
+    expect(
+      getValidationMessage(
+        {
+          type: "object",
+          properties: { a: { $ref: "#/definitions/Name%20x" } },
+          definitions: { "Name x": { type: "string" } },
+        },
+        1,
+      ),
+    ).toContain("object { a?: string, … }");
+
+    const schema = { definitions: { "a/b": { type: "string" } } };
+
+    // A whole fragment percent-encoded, `~1` is only decoded after the pointer is split
+    expect(
+      new ValidationError([], schema).getSchemaPart("#%2Fdefinitions%2Fa~1b"),
+    ).toBe(schema.definitions["a/b"]);
+  });
+
+  it("should keep an anchor in its own document", () => {
+    const schema = {
+      type: "object",
+      properties: { a: { $ref: "#item" } },
+      definitions: {
+        Item: { $id: "#item", type: "string" },
+        Other: {
+          $id: "http://example.com/other.json",
+          definitions: { Item: { $anchor: "item", type: "number" } },
+        },
+      },
+    };
+    const error = new ValidationError([], schema);
+
+    expect(error.getSchemaPart("#item")).toBe(schema.definitions.Item);
+    expect(error.getSchemaPart("http://example.com/other.json#item")).toBe(
+      schema.definitions.Other.definitions.Item,
+    );
   });
 
   it("should report an invalid value of a precompiled schema with an external $ref it cannot load", () => {
@@ -518,6 +580,23 @@ describe("validate", () => {
       expect(error.cause.code).toBe("ENOENT");
     });
 
+    it("should report a ref into a file that does not have the target", () => {
+      fs.writeFileSync(
+        path.join(dir, "definitions.json"),
+        JSON.stringify({ definitions: {} }),
+      );
+
+      const schema = {
+        $id: pathToFileURL(path.join(dir, "options.json")).href,
+        type: "object",
+        properties: { name: { $ref: "./definitions.json#/definitions/Name" } },
+      };
+
+      expect(() => validate(schema, { name: 1 })).toThrow(
+        "can't resolve reference",
+      );
+    });
+
     it("should load a file with a false schema", () => {
       fs.writeFileSync(path.join(dir, "never.json"), "false");
 
@@ -531,5 +610,166 @@ describe("validate", () => {
         getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
       ).toContain("configuration.name boolean schema is false");
     });
+  });
+});
+
+describe("ValidationError internals", () => {
+  const schema = {
+    definitions: {
+      Name: { type: "string" },
+      Loop: { $ref: "#/definitions/Back" },
+      Back: { $ref: "#/definitions/Loop" },
+      Relative: {
+        $id: "relative.json",
+        definitions: { Other: { $ref: "other.json" } },
+      },
+      Other: { $id: "other.json", type: "number" },
+    },
+  };
+  const error = new ValidationError([], schema);
+
+  it("should not resolve what is not there", () => {
+    expect(error.getSchemaPart("#/definitions/Name/type/x")).toBeUndefined();
+    expect(error.getSchemaPart("#/definitions/Missing")).toBeUndefined();
+    expect(
+      error.getSchemaPart("http://example.com/missing.json#/a"),
+    ).toBeUndefined();
+    // Not a valid percent-encoding
+    expect(error.getSchemaPart("#%E0%A4%A")).toBeUndefined();
+  });
+
+  it("should resolve a ref against a relative base", () => {
+    const { Other } = schema.definitions.Relative.definitions;
+
+    expect(error.getSchemaPart(Other.$ref, Other)).toBe(
+      schema.definitions.Other,
+    );
+  });
+
+  it("should stop following refs at an unresolved ref and at a cycle", () => {
+    const unresolved = { $ref: "#/definitions/Missing" };
+
+    expect(error.resolveRefs(unresolved)).toBe(unresolved);
+    expect(error.resolveRefs(schema.definitions.Loop)).toBe(
+      schema.definitions.Back,
+    );
+  });
+
+  it("should count the parts of a type", () => {
+    expect(error.countTypeParts(true)).toBe(1);
+    expect(error.countTypeParts({ oneOf: [{ type: "string" }] })).toBe(1);
+    expect(
+      error.countTypeParts({ anyOf: [{ type: "string" }, { type: "number" }] }),
+    ).toBe(1);
+    expect(error.countTypeParts({ $ref: "#/definitions/Missing" })).toBe(1);
+    expect(
+      error.countTypeParts({
+        allOf: [{ $ref: "#/definitions/Name" }, { $ref: "#/definitions/Name" }],
+      }),
+    ).toBe(2);
+    expect(
+      error.countTypeParts({
+        if: { type: "string" },
+        // eslint-disable-next-line unicorn/no-thenable
+        then: { minLength: 1 },
+        else: { not: { type: "number" } },
+      }),
+    ).toBe(3);
+    // A cycle is formatted as "(recursive)", one part
+    expect(error.countTypeParts(schema.definitions.Loop)).toBe(1);
+  });
+
+  it("should stringify a bigint", () => {
+    expect(
+      getValidationMessage(
+        { type: "object", properties: { x: false } },
+        // eslint-disable-next-line no-undef
+        { x: BigInt(1) },
+      ),
+    ).toContain('"data": "1n"');
+  });
+
+  it("should only remove the duplicates among the children at the same path", () => {
+    const parentSchema = {
+      anyOf: [{ type: "string" }, { type: "string" }, { type: "number" }],
+    };
+    /**
+     * @param {string} instancePath instance path
+     * @param {number} branch branch
+     * @returns {EXPECTED_ANY} error
+     */
+    const typeError = (instancePath, branch) => ({
+      keyword: "type",
+      instancePath,
+      schemaPath: `#/anyOf/${branch}/type`,
+      params: { type: "string" },
+      parentSchema: { type: "string" },
+    });
+
+    const message = getMessage(() => {
+      throw new ValidationError(
+        [
+          /** @type {EXPECTED_ANY} */ ({
+            keyword: "anyOf",
+            instancePath: "",
+            schemaPath: "#/anyOf",
+            params: {},
+            schema: parentSchema.anyOf,
+            parentSchema,
+            children: [
+              typeError("/a", 0),
+              typeError("/a", 1),
+              typeError("/b", 2),
+            ],
+          }),
+        ],
+        parentSchema,
+      );
+    });
+
+    expect(message.match(/configuration\.a should be a string/g)).toHaveLength(
+      1,
+    );
+    expect(message).toContain("configuration.b should be a string");
+  });
+});
+
+describe("validate with a precompiled check", () => {
+  it("should not run ajv when every item of an array passes the check", () => {
+    const check = jest.fn(() => true);
+
+    expect(() =>
+      validate({ type: "object" }, [{}, {}], undefined, check),
+    ).not.toThrow();
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("should give up loading a chain of too many files", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "schema-utils-"));
+    const files = 102;
+
+    try {
+      for (let i = 0; i < files; i++) {
+        fs.writeFileSync(
+          path.join(dir, `${i}.json`),
+          JSON.stringify(
+            i === files - 1 ? { type: "string" } : { $ref: `./${i + 1}.json` },
+          ),
+        );
+      }
+
+      const schema = {
+        $id: pathToFileURL(path.join(dir, "options.json")).href,
+        $ref: "./0.json",
+      };
+
+      expect(() => validate(schema, 1)).toThrow("can't resolve reference");
+    } finally {
+      for (const name of fs.readdirSync(dir)) {
+        fs.unlinkSync(path.join(dir, name));
+      }
+
+      fs.rmdirSync(dir);
+    }
   });
 });

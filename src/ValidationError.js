@@ -241,27 +241,6 @@ function extractRefs(error) {
 }
 
 /**
- * Whether a path points at `ancestorPath` itself or at something nested inside it, i.e.
- * `"/rules/0"` is inside `"/rules"` but `"/rulesets"` is not.
- * @param {string} path instance or schema path
- * @param {string} ancestorPath ancestor path
- * @returns {boolean} true when at or below the ancestor path, otherwise false
- */
-function isAtOrBelow(path, ancestorPath) {
-  if (path.length === ancestorPath.length) {
-    return path === ancestorPath;
-  }
-
-  return (
-    path.length > ancestorPath.length &&
-    path.startsWith(ancestorPath) &&
-    (ancestorPath.length === 0 ||
-      // the next character has to be a separator, otherwise it is a sibling with a longer name
-      path.charCodeAt(ancestorPath.length) === 47) /* / */
-  );
-}
-
-/**
  * An `anyOf` or `oneOf` error whose children are looked for, with the refs of its branches.
  * @typedef {object} ParentError
  * @property {SchemaUtilErrorObject} error error
@@ -282,7 +261,9 @@ function toParentError(error) {
  * @returns {boolean} true when `child` is reported by a branch of `parent`
  */
 function isChildOf(child, parent) {
-  if (!isAtOrBelow(child.instancePath, parent.error.instancePath)) {
+  // Only the deepest errors are left by `filterChildren`, so a branch of `parent` reports its
+  // error at the very same instance path, while an error at another one is of a sibling item
+  if (child.instancePath !== parent.error.instancePath) {
     return false;
   }
 
@@ -661,15 +642,8 @@ function getByPointer(schema, pointer) {
       return undefined;
     }
 
-    let key;
-
-    try {
-      key = decodeURIComponent(segment);
-    } catch (_err) {
-      key = segment;
-    }
-
-    key = key.replace(/~1/g, "/").replace(/~0/g, "~");
+    // The fragment has been percent-decoded already
+    const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
 
     if (!hasOwn(schemaPart, key)) {
       return undefined;
@@ -862,15 +836,21 @@ class ValidationError extends Error {
         const id = stripEmptyFragment($id);
 
         base = resolveUri(parentBase, id);
-        addId(id, node);
+
+        // `$id: "#name"` (draft-07) is an anchor, only known in its own document, see below
+        if (id.charCodeAt(0) !== 35 /* # */) {
+          addId(id, node);
+        }
+
         addId(base, node);
       }
 
       // `$id: "#name"` (draft-07) names the schema, it does not start a new document
       const documentUri = base.replace(/#.*$/, "");
 
+      // An anchor is only known with the URI of its document, a document without an `$id` (the
+      // root) has an empty one, so a nested document cannot take over an anchor of the root
       if (typeof $anchor === "string") {
-        addId(`#${$anchor}`, node);
         addId(`${documentUri}#${$anchor}`, node);
       }
 
@@ -927,15 +907,32 @@ class ValidationError extends Error {
       return document;
     }
 
-    if (fragment.charCodeAt(0) === 47 /* / */) {
-      return getByPointer(document, fragment);
+    let decodedFragment;
+
+    try {
+      decodedFragment = decodeURIComponent(fragment);
+    } catch (_err) {
+      decodedFragment = fragment;
     }
 
-    // An anchor, `#name` with an `$id` (draft-07) or an `$anchor` (draft 2019-09)
-    return (
-      ids.get(`${documentUri}#${fragment}`) ||
-      ids.get(ref) ||
-      ids.get(`#${fragment}`)
+    if (decodedFragment.charCodeAt(0) === 47 /* / */) {
+      const target = getByPointer(document, decodedFragment);
+
+      // A pointer can point at anything, i.e. `#/type` at a string, only a schema is one
+      return typeof target === "boolean" ||
+        (typeof target === "object" &&
+          target !== null &&
+          !Array.isArray(target))
+        ? target
+        : undefined;
+    }
+
+    // An anchor, `#name` with an `$id` (draft-07) or an `$anchor` (draft 2019-09), only in the
+    // document of the ref
+    const documentBase = bases.get(document);
+
+    return ids.get(
+      `${typeof documentBase === "string" ? documentBase : documentUri}#${decodedFragment}`,
     );
   }
 
