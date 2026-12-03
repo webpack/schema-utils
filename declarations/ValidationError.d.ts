@@ -29,10 +29,45 @@ declare class ValidationError extends Error {
   /** @type {PostFormatter | null} */
   postFormatter: PostFormatter | null;
   /**
-   * @param {string} path path
-   * @returns {Schema} schema
+   * Formatted schemas, for `logic` true and false
+   * @type {Map<Schema, [string | undefined, string | undefined]>}
    */
-  getSchemaPart(path: string): Schema;
+  formattedSchemas: Map<Schema, [string | undefined, string | undefined]>;
+  /**
+   * How many times a schema has been formatted as `(recursive)`
+   * @type {number}
+   */
+  recursiveSchemas: number;
+  /** @type {Map<string, Schema> | undefined} */
+  schemaIds: Map<string, Schema> | undefined;
+  /**
+   * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with.
+   * @returns {Map<string, Schema>} schemas by URI
+   */
+  getSchemaIds(): Map<string, Schema>;
+  /**
+   * Resolves a `$ref` of the schema: a JSON pointer, an anchor or the `$id` of a schema, with or
+   * without a JSON pointer.
+   * @param {string} ref ref
+   * @returns {Schema | undefined} schema, undefined when the ref cannot be resolved
+   */
+  getSchemaPart(ref: string): Schema | undefined;
+  /**
+   * Follows the `$ref` of a schema until it gets to one without, or to one it has already seen.
+   * @param {Schema} schema schema
+   * @returns {Schema} schema the refs lead to
+   */
+  resolveRefs(schema: Schema): Schema;
+  /**
+   * Whether a schema would be formatted to a composite type: an object, an array or a union. The
+   * type of a property is only listed when it is not one, so the schema of a property does not
+   * have to be formatted when it is - formatting every property of every object nested in an
+   * object takes exponential time when the objects refer to the same definitions.
+   * @param {Schema} schema schema
+   * @param {Set<Schema>=} seen schemas already looked at
+   * @returns {boolean} true when the formatted schema is composite
+   */
+  isCompositeSchema(schema: Schema, seen?: Set<Schema> | undefined): boolean;
   /**
    * @param {Schema} schema schema
    * @param {boolean} logic logic
@@ -40,6 +75,17 @@ declare class ValidationError extends Error {
    * @returns {string} formatted schema
    */
   formatSchema(schema: Schema, logic?: boolean, prevSchemas?: object[]): string;
+  /**
+   * @param {Schema} schema schema
+   * @param {boolean} logic logic
+   * @param {object[]} prevSchemas schemas `schema` is nested in
+   * @returns {string} formatted schema
+   */
+  formatSchemaUncached(
+    schema: Schema,
+    logic: boolean,
+    prevSchemas: object[],
+  ): string;
   /**
    * @param {Schema=} schemaPart schema part
    * @param {(boolean | string[])=} additionalPath additional path
@@ -58,6 +104,11 @@ declare class ValidationError extends Error {
    * @returns {string} schema part description
    */
   getSchemaPartDescription(schemaPart?: Schema | undefined): string;
+  /**
+   * @param {string} errorInstancePath instance path of an error, a JSON pointer
+   * @returns {string} instance path for a message, i.e. `configuration.rules[0]`
+   */
+  formatInstancePath(errorInstancePath: string): string;
   /**
    * @param {SchemaUtilErrorObject} error error object
    * @returns {string} formatted error object
