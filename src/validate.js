@@ -453,7 +453,9 @@ function loadFileSchema(uri) {
   const { readFileSync } = require("fs");
   const { fileURLToPath } = require("url");
 
-  return JSON.parse(readFileSync(fileURLToPath(uri), "utf8"));
+  return require("./util/json").default(
+    readFileSync(fileURLToPath(uri), "utf8"),
+  );
 }
 
 /**

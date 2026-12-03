@@ -604,6 +604,8 @@ const SCHEMA_MAP_KEYWORDS = new Set([
 // parts than this is longer than `MAX_LEAF_TYPE_LENGTH` and is not listed
 const MAX_LEAF_TYPE_PARTS = 6;
 
+const RELATIVE_BASE = "http://schema-utils.invalid/";
+
 /**
  * @param {string} uri uri
  * @returns {string} uri without an empty fragment, `a.json#` and `a.json` are the same schema
@@ -623,7 +625,15 @@ function resolveUri(base, uri) {
   }
 
   try {
-    return stripEmptyFragment(new URL(uri, base).href);
+    // A relative base, i.e. `$id: "options.json"`, is resolved against a placeholder origin that
+    // is taken off again, so `#item` against `options.json` is `options.json#item`
+    const resolved = new URL(uri, new URL(base, RELATIVE_BASE)).href;
+
+    return stripEmptyFragment(
+      resolved.startsWith(RELATIVE_BASE)
+        ? resolved.slice(RELATIVE_BASE.length)
+        : resolved,
+    );
   } catch (_err) {
     return uri;
   }
@@ -1564,7 +1574,11 @@ class ValidationError extends Error {
           ? schemaPart[/** @type {keyof Schema} */ (key)]
           : undefined;
 
-        if (inner && typeof inner === "object") {
+        // `true` and `false` are schemas too
+        if (
+          typeof inner === "boolean" ||
+          (typeof inner === "object" && inner !== null)
+        ) {
           schemaPart = inner;
         } else {
           break;

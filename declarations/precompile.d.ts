@@ -1,4 +1,17 @@
 export default precompile;
+/**
+ * The JSON pointers `$ref`s point to, as a tree of their segments.
+ */
+export type RefTargets = {
+  /**
+   * targets below, by segment
+   */
+  children: Map<string, RefTargets>;
+  /**
+   * whether a `$ref` points here
+   */
+  target: boolean;
+};
 export type PrecompileOptions = {
   /**
    * loads a schema an external `$ref` points to

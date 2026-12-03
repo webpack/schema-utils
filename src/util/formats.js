@@ -222,8 +222,9 @@ const comparators = {
  * @returns {Record<string, any>} the formats with the exact comparators
  */
 function withComparators(formats) {
+  // Without a prototype, like the formats of `ajv`: a format named by `$data` can be `valueOf`
   /** @type {Record<string, any>} */
-  const result = { ...formats };
+  const result = Object.assign(Object.create(null), formats);
 
   for (const name of Object.keys(comparators)) {
     result[name] = { ...result[name], compare: comparators[name] };
