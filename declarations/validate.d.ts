@@ -101,12 +101,6 @@ export function enableValidation(): void;
  */
 export function needValidate(): boolean;
 /**
- * A check precompiled from a schema with `precompile`, it only says whether the value is valid.
- * @callback PrecompiledCheck
- * @param {EXPECTED_ANY} value value
- * @returns {boolean} true when valid, otherwise false
- */
-/**
  * @param {Schema} schema schema
  * @param {object[] | object} options options
  * @param {ValidationErrorConfiguration=} configuration configuration

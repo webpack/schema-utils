@@ -1166,14 +1166,14 @@ exports[`validation should fail validation for missing stats option 1`] = `
 exports[`validation should fail validation for module 1`] = `
 "Invalid configuration object. Object has been initialized using a configuration object that does not match the API schema.
  - configuration.module.rules[0].compiler should be one of these:
-   RegExp | non-empty string | function | [(recursive), ...] | object { and?, exclude?, include?, not?, or?, test? } | [RegExp | non-empty string | function | [(recursive), ...] | object { and?, exclude?, include?, not?, or?, test? }, ...]
+   RegExp | non-empty string | function | [(recursive), ...] | object { and?, exclude?, include?, not?, or?, test? } | [RegExp | non-empty string | function | (recursive) | object { and?, exclude?, include?, not?, or?, test? }, ...]
    -> One or multiple rule conditions
    Details:
     * configuration.module.rules[0].compiler should be an instance of RegExp.
     * configuration.module.rules[0].compiler should be a non-empty string.
     * configuration.module.rules[0].compiler should be an instance of function.
     * configuration.module.rules[0].compiler should be an array:
-      [RegExp | non-empty string | function | [(recursive), ...] | object { and?, exclude?, include?, not?, or?, test? }, ...]
+      [RegExp | non-empty string | function | (recursive) | object { and?, exclude?, include?, not?, or?, test? }, ...]
     * configuration.module.rules[0].compiler should be an object:
       object { and?, exclude?, include?, not?, or?, test? }"
 `;
@@ -1859,7 +1859,7 @@ exports[`validation should fail validation for recursion 1`] = `
 exports[`validation should fail validation for ref inside object inside allOf 1`] = `
 "Invalid configuration object. Object has been initialized using a configuration object that does not match the API schema.
  - configuration.refAndAnyOf misses the property 'foo'. Should be:
-   [RegExp | non-empty string | function | [(recursive), ...] | object { and?, exclude?, include?, not?, or?, test? }, ...]"
+   [RegExp | non-empty string | function | (recursive) | object { and?, exclude?, include?, not?, or?, test? }, ...]"
 `;
 
 exports[`validation should fail validation for relative path 1`] = `

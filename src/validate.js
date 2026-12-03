@@ -435,14 +435,91 @@ function filterErrors(errors) {
   );
 }
 
+const DUPLICATE_ID = /^schema with key or id "(.*)" already exists$/;
+
+// Every attempt either loads one more schema file or drops one schema with a clashing `$id`
+const MAX_COMPILE_ATTEMPTS = 100;
+
+/**
+ * Loads the schema file an external `$ref` points to, the same files `precompile` loads by default.
+ * @param {string} uri absolute URI of the schema
+ * @returns {Schema | boolean | undefined} schema, undefined when it is not a file
+ */
+function loadFileSchema(uri) {
+  if (!uri.startsWith("file:")) {
+    return undefined;
+  }
+
+  const { readFileSync } = require("fs");
+  const { fileURLToPath } = require("url");
+
+  return JSON.parse(readFileSync(fileURLToPath(uri), "utf8"));
+}
+
 /**
  * @param {Schema} schema schema
+ * @returns {import("ajv").ValidateFunction} compiled schema
+ */
+function compileSchema(schema) {
+  const ajv = getAjv();
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      // Not need to cache, because `ajv@8` has built-in cache
+      return ajv.compile(schema);
+    } catch (err) {
+      if (attempt >= MAX_COMPILE_ATTEMPTS) {
+        throw err;
+      }
+
+      const { message, missingSchema } =
+        /** @type {Error & { missingSchema?: string }} */ (err);
+      const duplicate = DUPLICATE_ID.exec(message);
+
+      // Another schema object with the same `$id`, i.e. a copy of the schema, has been compiled
+      // before. `ajv` caches by object, so the newer one replaces it.
+      if (duplicate) {
+        ajv.removeSchema(duplicate[1]);
+        // `ajv` has cached the new schema object before it found the clash, without registering
+        // its `$id`, so the next attempt has to add it again
+        ajv.removeSchema(schema);
+        continue;
+      }
+
+      /** @type {Schema | boolean | undefined} */
+      let loaded;
+
+      if (typeof missingSchema === "string" && !ajv.getSchema(missingSchema)) {
+        try {
+          loaded = loadFileSchema(missingSchema);
+        } catch (err_) {
+          // Keep the missing ref, a file that cannot be read is a schema that cannot be loaded
+          /** @type {Error & { cause?: unknown }} */ (err).cause = err_;
+
+          throw err;
+        }
+      }
+
+      // `false` is a schema too
+      if (typeof loaded !== "undefined") {
+        ajv.addSchema(
+          /** @type {import("ajv").AnySchema} */ (loaded),
+          missingSchema,
+        );
+        continue;
+      }
+
+      throw err;
+    }
+  }
+}
+
+/**
+ * @param {import("ajv").ValidateFunction} compiledSchema compiled schema
  * @param {object[] | object} options options
  * @returns {SchemaUtilErrorObject[]} array of error objects
  */
-function validateObject(schema, options) {
-  // Not need to cache, because `ajv@8` has built-in cache
-  const compiledSchema = getAjv().compile(schema);
+function validateObject(compiledSchema, options) {
   const valid = compiledSchema(options);
 
   if (valid) return [];
@@ -458,6 +535,26 @@ function validateObject(schema, options) {
  */
 
 /**
+ * @param {PrecompiledCheck} check precompiled check
+ * @param {object[] | object} options options
+ * @returns {boolean} true when the options are valid
+ */
+function isValidByCheck(check, options) {
+  if (!Array.isArray(options)) {
+    return check(options);
+  }
+
+  // Not `every`, it skips the holes of a sparse array, which are checked as `undefined` by `ajv`
+  for (let i = 0; i < options.length; i++) {
+    if (!check(options[i])) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * @param {Schema} schema schema
  * @param {object[] | object} options options
  * @param {ValidationErrorConfiguration=} configuration configuration
@@ -470,26 +567,54 @@ function validate(schema, options, configuration, check) {
   }
 
   // Only an invalid value needs `ajv`, to tell what is wrong with it
-  if (
-    check &&
-    (Array.isArray(options)
-      ? options.every((item) => check(item))
-      : check(options))
-  ) {
+  if (check && isValidByCheck(check, options)) {
     return;
   }
 
+  /** @type {import("ajv").ValidateFunction} */
+  let compiledSchema;
+
+  try {
+    compiledSchema = compileSchema(schema);
+  } catch (err) {
+    // `ajv` only throws errors
+    const { missingRef } = /** @type {Error & { missingRef?: string }} */ (err);
+
+    // The precompiled check has already told that the value is invalid, the schema it was
+    // precompiled from refers to a schema that cannot be loaded here (only files are) to tell why
+    if (!check || typeof missingRef !== "string") {
+      throw err;
+    }
+
+    throw new ValidationError(
+      [
+        /** @type {SchemaUtilErrorObject} */ ({
+          keyword: "$ref",
+          instancePath: "",
+          schemaPath: "#",
+          params: { ref: missingRef },
+          message: /** @type {Error} */ (err).message,
+          schema,
+          parentSchema: schema,
+        }),
+      ],
+      schema,
+      configuration,
+    );
+  }
+
+  /** @type {SchemaUtilErrorObject[]} */
   let errors = [];
 
   if (Array.isArray(options)) {
     for (let i = 0; i <= options.length - 1; i++) {
       // Not `errors.push(...)`, a large amount of errors would overflow the call stack
-      for (const error of validateObject(schema, options[i])) {
+      for (const error of validateObject(compiledSchema, options[i])) {
         errors.push(applyPrefix(error, i));
       }
     }
   } else {
-    errors = validateObject(schema, options);
+    errors = validateObject(compiledSchema, options);
   }
 
   if (errors.length > 0) {
