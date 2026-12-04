@@ -135,7 +135,8 @@ const changelogFunctions = {
       suffix = `(${users ? `by ${users} ` : ""}in ${links.pull || links.commit})`;
     }
 
-    return `\n\n- ${firstLine} ${suffix}\n${futureLines.map((l) => `  ${l}`).join("\n")}`;
+    // Changesets 3 does not run Prettier on the changelog, so keep empty lines free of spaces
+    return `\n\n- ${firstLine} ${suffix}\n${futureLines.map((l) => (l ? `  ${l}` : l)).join("\n")}`;
   },
 };
 
