@@ -42,10 +42,13 @@ const getAjv = memoize(() => {
   return ajv;
 });
 
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("json-schema").JSONSchema4} JSONSchema4 */
 /** @typedef {import("json-schema").JSONSchema6} JSONSchema6 */
 /** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
 /** @typedef {import("ajv").ErrorObject} ErrorObject */
+/* eslint-enable webpack/prefer-import-tag */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */

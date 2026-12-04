@@ -1,12 +1,14 @@
 import memoize from "./util/memorize";
 
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("json-schema").JSONSchema6} JSONSchema6 */
 /** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
-
 /** @typedef {import("./validate").Schema} Schema */
 /** @typedef {import("./validate").ValidationErrorConfiguration} ValidationErrorConfiguration */
 /** @typedef {import("./validate").PostFormatter} PostFormatter */
 /** @typedef {import("./validate").SchemaUtilErrorObject} SchemaUtilErrorObject */
+/* eslint-enable webpack/prefer-import-tag */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */
@@ -387,7 +389,7 @@ function formatErrorList(errors, bullet, format) {
   const lines = [];
 
   for (let i = 0; i < listed; i++) {
-    lines.push(`${bullet}${indent(format(errors[i]), "   ")}`);
+    lines.push(`${bullet}${indent(format(errors[i]), " ".repeat(3))}`);
   }
 
   const rest = errors.length - listed;
@@ -412,11 +414,17 @@ function hasNotInSchema(schema) {
  * @returns {Schema} first typed schema
  */
 function findFirstTypedSchema(schema) {
-  if (hasNotInSchema(schema)) {
-    return findFirstTypedSchema(schema.not);
+  let current = schema;
+  /** @type {Set<Schema>} */
+  const seen = new Set();
+
+  // A `not` can point back to a schema it is in
+  while (hasNotInSchema(current) && !seen.has(current)) {
+    seen.add(current);
+    current = /** @type {Schema} */ (current.not);
   }
 
-  return schema;
+  return current;
 }
 
 /**
@@ -1466,11 +1474,13 @@ class ValidationError extends Error {
       const otherProperties =
         typeof schema.additionalProperties === "undefined" ||
         Boolean(schema.additionalProperties)
-          ? schema.additionalProperties &&
-            isObject(schema.additionalProperties) &&
-            schema.additionalProperties !== true
-            ? [`<key>: ${formatInnerSchema(schema.additionalProperties)}`]
-            : ["…"]
+          ? [
+              schema.additionalProperties &&
+              isObject(schema.additionalProperties) &&
+              schema.additionalProperties !== true
+                ? `<key>: ${formatInnerSchema(schema.additionalProperties)}`
+                : "…",
+            ]
           : [];
 
       const typedStructure = [

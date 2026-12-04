@@ -1,7 +1,10 @@
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("ajv").default} Ajv */
 /** @typedef {import("ajv").SchemaValidateFunction} SchemaValidateFunction */
 /** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
 /** @typedef {import("ajv").ValidateFunction} ValidateFunction */
+/* eslint-enable webpack/prefer-import-tag */
 
 // The keywords a schema with `undefinedAsNull` can have besides `enum`: none of them validates
 const ANNOTATIONS = new Set([

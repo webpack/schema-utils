@@ -1,8 +1,11 @@
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("ajv").default} Ajv */
 /** @typedef {import("ajv").Code} Code */
 /** @typedef {import("ajv").Name} Name */
 /** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
 /** @typedef {import("ajv/dist/types").KeywordErrorCxt} KeywordErrorCxt */
+/* eslint-enable webpack/prefer-import-tag */
 
 /**
  * @param {Ajv} ajv ajv
@@ -98,9 +101,10 @@ function addLimitKeyword(ajv) {
     ajv.addKeyword({
       keyword,
       type: "string",
-      schemaType: keyword.startsWith("formatExclusive")
-        ? ["string", "boolean"]
-        : ["string", "number"],
+      schemaType: [
+        "string",
+        keyword.startsWith("formatExclusive") ? "boolean" : "number",
+      ],
       $data: true,
       error,
       code(cxt) {

@@ -1,7 +1,10 @@
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("ajv").default} Ajv */
 /** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
 /** @typedef {import("ajv").KeywordCxt} KeywordCxt */
 /** @typedef {import("./validate").Schema} Schema */
+/* eslint-enable webpack/prefer-import-tag */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */

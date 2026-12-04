@@ -318,7 +318,7 @@ describe("precompile", () => {
 
   // ES modules need Node.js 14, and the published `dist` the check imports from
   const supportsModules =
-    Number(process.versions.node.split(".")[0]) >= 14 &&
+    Number(process.versions.node.split(".", 1)[0]) >= 14 &&
     fs.existsSync(path.resolve(__dirname, "../dist/runtime.js"));
 
   (supportsModules ? describe : describe.skip)("in Node.js", () => {

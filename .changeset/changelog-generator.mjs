@@ -1,6 +1,6 @@
-import { getInfo, getInfoFromPullRequest } from "@changesets/get-github-info";
+import { getCommitInfo, getPullRequestInfo } from "@changesets/get-github-info";
 
-/** @typedef {import("@changesets/types").ChangelogFunctions} ChangelogFunctions */
+/** @import { ChangelogFunctions } from "@changesets/types" */
 
 /**
  * @returns {{ GITHUB_SERVER_URL: string }} value
@@ -29,11 +29,11 @@ const changelogFunctions = {
       await Promise.all(
         changesets.map(async (cs) => {
           if (cs.commit) {
-            const { links } = await getInfo({
+            const info = await getCommitInfo({
               repo: options.repo,
               commit: cs.commit,
             });
-            return links.commit;
+            return info && info.commit.markdownLink;
           }
         }),
       )
@@ -84,26 +84,38 @@ const changelogFunctions = {
 
     const links = await (async () => {
       if (prFromSummary !== undefined) {
-        let { links } = await getInfoFromPullRequest({
+        const info = await getPullRequestInfo({
           repo: options.repo,
           pull: prFromSummary,
         });
-        if (commitFromSummary) {
-          const shortCommitId = commitFromSummary.slice(0, 7);
-          links = {
-            ...links,
-            commit: `[\`${shortCommitId}\`](${GITHUB_SERVER_URL}/${options.repo}/commit/${commitFromSummary})`,
+        // A pull request that is not found falls back to the commit below
+        if (info) {
+          let links = {
+            commit: (info.commit && info.commit.markdownLink) || null,
+            pull: info.pull.markdownLink,
+            user: (info.author && info.author.markdownLink) || null,
           };
+          if (commitFromSummary) {
+            const shortCommitId = commitFromSummary.slice(0, 7);
+            links = {
+              ...links,
+              commit: `[\`${shortCommitId}\`](${GITHUB_SERVER_URL}/${options.repo}/commit/${commitFromSummary})`,
+            };
+          }
+          return links;
         }
-        return links;
       }
       const commitToFetchFrom = commitFromSummary || changeset.commit;
       if (commitToFetchFrom) {
-        const { links } = await getInfo({
+        const info = await getCommitInfo({
           repo: options.repo,
           commit: commitToFetchFrom,
         });
-        return links;
+        return {
+          commit: (info && info.commit.markdownLink) || null,
+          pull: (info && info.pull && info.pull.markdownLink) || null,
+          user: (info && info.author && info.author.markdownLink) || null,
+        };
       }
       return {
         commit: null,
@@ -122,11 +134,13 @@ const changelogFunctions = {
       : links.user;
 
     let suffix = "";
-    if (links.pull || links.commit || users) {
-      suffix = `(${users ? `by ${users} ` : ""}in ${links.pull || links.commit})`;
+    const reference = links.pull || links.commit;
+    if (reference || users) {
+      suffix = `(${[users && `by ${users}`, reference && `in ${reference}`].filter(Boolean).join(" ")})`;
     }
 
-    return `\n\n- ${firstLine} ${suffix}\n${futureLines.map((l) => `  ${l}`).join("\n")}`;
+    // Changesets 3 does not run Prettier on the changelog, so keep empty lines free of spaces
+    return `\n\n- ${firstLine} ${suffix}\n${futureLines.map((l) => (l ? `  ${l}` : l)).join("\n")}`;
   },
 };
 
