@@ -6,7 +6,10 @@ const STRING_TYPE_REGEXP = /string$/;
 // including a pattern like `[0-9]*`, and such a one is left to a hint
 const FORMAT_NAME_REGEXP = /^[A-Za-z][A-Za-z\d]*(?:[-_][A-Za-z\d]+)*$/;
 
-/** @import { Schema } from "../validate.js" */
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
+/** @typedef {import("../validate").Schema} Schema */
+/* eslint-enable webpack/prefer-import-tag */
 
 /**
  * @param {Schema} schema schema

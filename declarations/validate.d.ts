@@ -1,4 +1,8 @@
 export { default as ValidationError } from "./ValidationError";
+export type JSONSchema4 = import("json-schema").JSONSchema4;
+export type JSONSchema6 = import("json-schema").JSONSchema6;
+export type JSONSchema7 = import("json-schema").JSONSchema7;
+export type ErrorObject = import("ajv").ErrorObject;
 export type EXPECTED_ANY = any;
 export type ExtendedSchema = {
   /**
@@ -109,7 +113,3 @@ export function validate(
   configuration?: ValidationErrorConfiguration | undefined,
   check?: PrecompiledCheck | undefined,
 ): void;
-import type { JSONSchema4 } from "json-schema";
-import type { JSONSchema6 } from "json-schema";
-import type { JSONSchema7 } from "json-schema";
-import type { ErrorObject } from "ajv";

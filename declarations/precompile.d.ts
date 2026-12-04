@@ -26,6 +26,10 @@ export type PrecompileOptions = {
    */
   minify?: boolean | undefined;
 };
+export type Ajv = import("ajv").default;
+export type AnySchemaObject = import("ajv").AnySchemaObject;
+export type KeywordCxt = import("ajv").KeywordCxt;
+export type Schema = import("./validate").Schema;
 export type EXPECTED_ANY = any;
 /**
  * @typedef {object} PrecompileOptions
@@ -44,5 +48,3 @@ declare function precompile(
   schema: Schema,
   options?: PrecompileOptions | undefined,
 ): Promise<string>;
-import type { AnySchemaObject } from "ajv";
-import type { Schema } from "./validate.js";

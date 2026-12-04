@@ -1,5 +1,12 @@
 export default addAbsolutePathKeyword;
-/** @import { default as Ajv, KeywordCxt, KeywordErrorDefinition } from "ajv" */
+export type Ajv = import("ajv").default;
+export type KeywordCxt = import("ajv").KeywordCxt;
+export type KeywordErrorDefinition = import("ajv").KeywordErrorDefinition;
+export type Name = import("ajv").Name;
+/** @typedef {import("ajv").default} Ajv */
+/** @typedef {import("ajv").KeywordCxt} KeywordCxt */
+/** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
+/** @typedef {import("ajv").Name} Name */
 export const ABSOLUTE_PATH_REGEXP: RegExp;
 /**
  * @param {string} data data
@@ -15,4 +22,3 @@ export function getAbsolutePathError(
  * @returns {Ajv} configured ajv
  */
 declare function addAbsolutePathKeyword(ajv: Ajv): Ajv;
-import type { default as Ajv } from "ajv";

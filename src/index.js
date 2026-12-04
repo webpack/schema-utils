@@ -1,9 +1,9 @@
 // The types of the public API, an `@import` would not export them
 /* eslint-disable webpack/prefer-import-tag */
 /** @typedef {import("./validate").Schema} Schema */
-/** @typedef {import("json-schema").JSONSchema4} JSONSchema4 */
-/** @typedef {import("json-schema").JSONSchema6} JSONSchema6 */
-/** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
+/** @typedef {import("./validate").JSONSchema4} JSONSchema4 */
+/** @typedef {import("./validate").JSONSchema6} JSONSchema6 */
+/** @typedef {import("./validate").JSONSchema7} JSONSchema7 */
 /** @typedef {import("./validate").ExtendedSchema} ExtendedSchema */
 /** @typedef {import("./validate").ValidationErrorConfiguration} ValidationErrorConfiguration */
 /** @typedef {import("./validate").SchemaUtilErrorObject} SchemaUtilErrorObject */

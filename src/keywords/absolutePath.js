@@ -1,4 +1,10 @@
-/** @import { default as Ajv, KeywordCxt, KeywordErrorDefinition } from "ajv" */
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
+/** @typedef {import("ajv").default} Ajv */
+/** @typedef {import("ajv").KeywordCxt} KeywordCxt */
+/** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
+/** @typedef {import("ajv").Name} Name */
+/* eslint-enable webpack/prefer-import-tag */
 
 // (?:file:(?=\/))? - optional file: scheme, which Node's URL parser takes with any number of
 //   slashes after it, the lookahead leaving the first one to the path itself

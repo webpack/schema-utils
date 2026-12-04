@@ -1,5 +1,11 @@
-/** @import { default as Ajv, Code, Name, KeywordErrorDefinition } from "ajv" */
-/** @import { KeywordErrorCxt } from "ajv/dist/types" */
+// The declarations of this module have always exported these types, keep them for deep imports
+/* eslint-disable webpack/prefer-import-tag */
+/** @typedef {import("ajv").default} Ajv */
+/** @typedef {import("ajv").Code} Code */
+/** @typedef {import("ajv").Name} Name */
+/** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
+/** @typedef {import("ajv/dist/types").KeywordErrorCxt} KeywordErrorCxt */
+/* eslint-enable webpack/prefer-import-tag */
 
 /**
  * @param {Ajv} ajv ajv
