@@ -1,4 +1,4 @@
-import { getInfo, getInfoFromPullRequest } from "@changesets/get-github-info";
+import { getCommitInfo, getPullRequestInfo } from "@changesets/get-github-info";
 
 /** @typedef {import("@changesets/types").ChangelogFunctions} ChangelogFunctions */
 
@@ -29,11 +29,11 @@ const changelogFunctions = {
       await Promise.all(
         changesets.map(async (cs) => {
           if (cs.commit) {
-            const { links } = await getInfo({
+            const info = await getCommitInfo({
               repo: options.repo,
               commit: cs.commit,
             });
-            return links.commit;
+            return info && info.commit.markdownLink;
           }
         }),
       )
@@ -84,10 +84,15 @@ const changelogFunctions = {
 
     const links = await (async () => {
       if (prFromSummary !== undefined) {
-        let { links } = await getInfoFromPullRequest({
+        const info = await getPullRequestInfo({
           repo: options.repo,
           pull: prFromSummary,
         });
+        let links = {
+          commit: (info && info.commit && info.commit.markdownLink) || null,
+          pull: (info && info.pull.markdownLink) || null,
+          user: (info && info.author && info.author.markdownLink) || null,
+        };
         if (commitFromSummary) {
           const shortCommitId = commitFromSummary.slice(0, 7);
           links = {
@@ -99,11 +104,15 @@ const changelogFunctions = {
       }
       const commitToFetchFrom = commitFromSummary || changeset.commit;
       if (commitToFetchFrom) {
-        const { links } = await getInfo({
+        const info = await getCommitInfo({
           repo: options.repo,
           commit: commitToFetchFrom,
         });
-        return links;
+        return {
+          commit: (info && info.commit.markdownLink) || null,
+          pull: (info && info.pull && info.pull.markdownLink) || null,
+          user: (info && info.author && info.author.markdownLink) || null,
+        };
       }
       return {
         commit: null,

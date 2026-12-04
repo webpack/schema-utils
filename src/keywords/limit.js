@@ -98,9 +98,10 @@ function addLimitKeyword(ajv) {
     ajv.addKeyword({
       keyword,
       type: "string",
-      schemaType: keyword.startsWith("formatExclusive")
-        ? ["string", "boolean"]
-        : ["string", "number"],
+      schemaType: [
+        "string",
+        keyword.startsWith("formatExclusive") ? "boolean" : "number",
+      ],
       $data: true,
       error,
       code(cxt) {

@@ -563,7 +563,7 @@ describe("precompile", () => {
 
   it("should keep an $id a kept pointer runs through", async () => {
     const schema = {
-      $id: "http://example.com/schemas/root.json",
+      $id: "https://example.com/schemas/root.json",
       type: "object",
       properties: { a: { $ref: "#/components/Scoped/definitions/Value" } },
       components: {
@@ -576,8 +576,8 @@ describe("precompile", () => {
     };
     /** @type {Record<string, EXPECTED_ANY>} */
     const files = {
-      "http://example.com/schemas/nested/value.json": { type: "string" },
-      "http://example.com/schemas/value.json": { type: "number" },
+      "https://example.com/schemas/nested/value.json": { type: "string" },
+      "https://example.com/schemas/value.json": { type: "number" },
     };
     const code = await precompile(schema, {
       loadSchema: async (uri) => files[uri],

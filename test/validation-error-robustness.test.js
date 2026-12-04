@@ -129,7 +129,7 @@ describe("ValidationError", () => {
 
   it("should not hang on a ref to an $id", () => {
     const schema = {
-      $id: "http://example.com/root.json",
+      $id: "https://example.com/root.json",
       $ref: "#/definitions/A",
       definitions: {
         A: { $ref: "b.json" },
@@ -284,7 +284,7 @@ describe("ValidationError", () => {
   it("should not throw on a value that cannot be serialized", () => {
     const message = getValidationMessage(
       { type: "object", properties: { x: false } },
-      // eslint-disable-next-line no-undef
+      // eslint-disable-next-line no-undef, new-cap
       { x: { value: new Object(BigInt(1)) } },
     );
 
@@ -338,7 +338,7 @@ describe("ValidationError", () => {
     expect(
       getValidationMessage(
         {
-          $id: "http://example.com/root.json",
+          $id: "https://example.com/root.json",
           type: "object",
           definitions: { Item: { type: "number" } },
           properties: {
@@ -490,7 +490,7 @@ describe("validate", () => {
       definitions: {
         Item: { $id: "#item", type: "string" },
         Other: {
-          $id: "http://example.com/other.json",
+          $id: "https://example.com/other.json",
           definitions: { Item: { $anchor: "item", type: "number" } },
         },
       },
@@ -498,7 +498,7 @@ describe("validate", () => {
     const error = new ValidationError([], schema);
 
     expect(error.getSchemaPart("#item")).toBe(schema.definitions.Item);
-    expect(error.getSchemaPart("http://example.com/other.json#item")).toBe(
+    expect(error.getSchemaPart("https://example.com/other.json#item")).toBe(
       schema.definitions.Other.definitions.Item,
     );
   });
@@ -614,6 +614,17 @@ describe("validate", () => {
 });
 
 describe("ValidationError internals", () => {
+  it("should format a not that points back to a schema it is in", () => {
+    const string = { type: "string" };
+    const schema = { not: string };
+
+    string.not = schema;
+
+    expect(() =>
+      new ValidationError([], { type: "object" }).formatSchema(schema),
+    ).not.toThrow();
+  });
+
   const schema = {
     definitions: {
       Name: { type: "string" },
@@ -632,7 +643,7 @@ describe("ValidationError internals", () => {
     expect(error.getSchemaPart("#/definitions/Name/type/x")).toBeUndefined();
     expect(error.getSchemaPart("#/definitions/Missing")).toBeUndefined();
     expect(
-      error.getSchemaPart("http://example.com/missing.json#/a"),
+      error.getSchemaPart("https://example.com/missing.json#/a"),
     ).toBeUndefined();
     // Not a valid percent-encoding
     expect(error.getSchemaPart("#%E0%A4%A")).toBeUndefined();
@@ -683,7 +694,7 @@ describe("ValidationError internals", () => {
     expect(
       getValidationMessage(
         { type: "object", properties: { x: false } },
-        // eslint-disable-next-line no-undef
+        // eslint-disable-next-line no-undef, new-cap
         { x: BigInt(1) },
       ),
     ).toContain('"data": "1n"');

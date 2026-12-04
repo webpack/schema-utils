@@ -29,7 +29,7 @@ class Range {
    * @returns {string} formatted right
    */
   static formatRight(value, logic, exclusive) {
-    if (logic === false) {
+    if (!logic) {
       return Range.formatLeft(value, !logic, !exclusive);
     }
 
@@ -43,7 +43,7 @@ class Range {
    * @returns {string} formatted left
    */
   static formatLeft(value, logic, exclusive) {
-    if (logic === false) {
+    if (!logic) {
       return Range.formatRight(value, !logic, !exclusive);
     }
 

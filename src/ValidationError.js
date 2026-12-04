@@ -387,7 +387,7 @@ function formatErrorList(errors, bullet, format) {
   const lines = [];
 
   for (let i = 0; i < listed; i++) {
-    lines.push(`${bullet}${indent(format(errors[i]), "   ")}`);
+    lines.push(`${bullet}${indent(format(errors[i]), " ".repeat(3))}`);
   }
 
   const rest = errors.length - listed;
@@ -412,11 +412,17 @@ function hasNotInSchema(schema) {
  * @returns {Schema} first typed schema
  */
 function findFirstTypedSchema(schema) {
-  if (hasNotInSchema(schema)) {
-    return findFirstTypedSchema(schema.not);
+  let current = schema;
+  /** @type {Set<Schema>} */
+  const seen = new Set();
+
+  // A `not` can point back to a schema it is in
+  while (hasNotInSchema(current) && !seen.has(current)) {
+    seen.add(current);
+    current = /** @type {Schema} */ (current.not);
   }
 
-  return schema;
+  return current;
 }
 
 /**
@@ -1466,11 +1472,13 @@ class ValidationError extends Error {
       const otherProperties =
         typeof schema.additionalProperties === "undefined" ||
         Boolean(schema.additionalProperties)
-          ? schema.additionalProperties &&
-            isObject(schema.additionalProperties) &&
-            schema.additionalProperties !== true
-            ? [`<key>: ${formatInnerSchema(schema.additionalProperties)}`]
-            : ["…"]
+          ? [
+              schema.additionalProperties &&
+              isObject(schema.additionalProperties) &&
+              schema.additionalProperties !== true
+                ? `<key>: ${formatInnerSchema(schema.additionalProperties)}`
+                : "…",
+            ]
           : [];
 
       const typedStructure = [

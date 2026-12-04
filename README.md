@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="http://json-schema.org">
+  <a href="https://json-schema.org">
     <img width="160" height="160"
       src="https://raw.githubusercontent.com/webpack-contrib/schema-utils/main/.github/assets/logo.png">
   </a>
