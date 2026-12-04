@@ -88,19 +88,22 @@ const changelogFunctions = {
           repo: options.repo,
           pull: prFromSummary,
         });
-        let links = {
-          commit: (info && info.commit && info.commit.markdownLink) || null,
-          pull: (info && info.pull.markdownLink) || null,
-          user: (info && info.author && info.author.markdownLink) || null,
-        };
-        if (commitFromSummary) {
-          const shortCommitId = commitFromSummary.slice(0, 7);
-          links = {
-            ...links,
-            commit: `[\`${shortCommitId}\`](${GITHUB_SERVER_URL}/${options.repo}/commit/${commitFromSummary})`,
+        // A pull request that is not found falls back to the commit below
+        if (info) {
+          let links = {
+            commit: (info.commit && info.commit.markdownLink) || null,
+            pull: info.pull.markdownLink,
+            user: (info.author && info.author.markdownLink) || null,
           };
+          if (commitFromSummary) {
+            const shortCommitId = commitFromSummary.slice(0, 7);
+            links = {
+              ...links,
+              commit: `[\`${shortCommitId}\`](${GITHUB_SERVER_URL}/${options.repo}/commit/${commitFromSummary})`,
+            };
+          }
+          return links;
         }
-        return links;
       }
       const commitToFetchFrom = commitFromSummary || changeset.commit;
       if (commitToFetchFrom) {
@@ -131,8 +134,9 @@ const changelogFunctions = {
       : links.user;
 
     let suffix = "";
-    if (links.pull || links.commit || users) {
-      suffix = `(${users ? `by ${users} ` : ""}in ${links.pull || links.commit})`;
+    const reference = links.pull || links.commit;
+    if (reference || users) {
+      suffix = `(${[users && `by ${users}`, reference && `in ${reference}`].filter(Boolean).join(" ")})`;
     }
 
     // Changesets 3 does not run Prettier on the changelog, so keep empty lines free of spaces

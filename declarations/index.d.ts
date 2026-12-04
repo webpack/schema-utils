@@ -5,6 +5,8 @@ export type JSONSchema7 = import("json-schema").JSONSchema7;
 export type ExtendedSchema = import("./validate").ExtendedSchema;
 export type ValidationErrorConfiguration =
   import("./validate").ValidationErrorConfiguration;
+export type SchemaUtilErrorObject = import("./validate").SchemaUtilErrorObject;
+export type PostFormatter = import("./validate").PostFormatter;
 export type PrecompiledCheck = import("./validate").PrecompiledCheck;
 export type PrecompileOptions = import("./precompile").PrecompileOptions;
 import { ValidationError } from "./validate";

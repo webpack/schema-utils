@@ -6,6 +6,8 @@
 /** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
 /** @typedef {import("./validate").ExtendedSchema} ExtendedSchema */
 /** @typedef {import("./validate").ValidationErrorConfiguration} ValidationErrorConfiguration */
+/** @typedef {import("./validate").SchemaUtilErrorObject} SchemaUtilErrorObject */
+/** @typedef {import("./validate").PostFormatter} PostFormatter */
 /** @typedef {import("./validate").PrecompiledCheck} PrecompiledCheck */
 /** @typedef {import("./precompile").PrecompileOptions} PrecompileOptions */
 /* eslint-enable webpack/prefer-import-tag */
