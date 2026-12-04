@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.8.6
+
+### Patch Changes
+
+- Fix crashes, hangs and slow formatting of `ValidationError`, and `validate()` bugs with precompiled checks and `$id`: (by [@alexander-akait](https://github.com/alexander-akait) in [#251](https://github.com/webpack/schema-utils/pull/251))
+
+  - A recursive `items` or `additionalProperties` no longer overflows the stack, and a `$ref` to an anchor (`#name`, `$anchor`) or to the `$id` of a schema is resolved instead of hanging. In a self-referencing schema the recursion is now detected one level earlier, so `(recursive)` can appear where the schema used to be unrolled once more.
+  - The types of properties are named in linear time again, schemas reached through many refs are formatted once.
+  - Duplicate children of an `anyOf`/`oneOf` error are only looked for among errors at the same path, so a large invalid array no longer formats every error, and the errors of sibling items are no longer nested in each other (which overflowed the stack on long lists).
+  - A `required` name like `constructor`, an `enum` or `required` with `$data`, and a circular value under a `false` schema no longer throw a `TypeError`.
+  - `validate()` no longer throws when another schema object with the same `$id` was validated before, checks the holes of a sparse options array with a precompiled check, loads the files an external `$ref` of a precompiled schema points to so it can tell what is wrong with an invalid value, and reports a `ValidationError` instead of a `MissingRefError` when such a ref cannot be loaded.
+
+- Fix `$data` format limits, `absolutePath`, `undefinedAsNull` and `precompile`: (by [@alexander-akait](https://github.com/alexander-akait) in [#253](https://github.com/webpack/schema-utils/pull/253))
+
+  - A format limit (`formatMaximum`, …) with a `$data` format that is missing, unknown or named like `valueOf` is no longer always failed, and a precompiled check no longer throws a `TypeError` for such a name. A `formatExclusiveMaximum`/`formatExclusiveMinimum` whose `$data` is a boolean is a flag that makes `formatMaximum`/`formatMinimum` exclusive, as a literal `true` is, not a limit.
+  - `absolutePath` takes a Windows path from the root of the current drive (`\foo`) as absolute, and reports its errors in linear time instead of quadratic time in the amount of rejected paths.
+  - `undefinedAsNull` only writes `null` into the options for a schema with an `enum` that has `null` and nothing else that validates, so a failing branch of an `anyOf` no longer changes the value the next branch sees.
+  - A precompiled check is compiled with `allErrors` like the full validation, so it no longer accepts a value the full validation rejects. `precompile` keeps the `$ref` targets outside of `definitions`, `schema-utils precompile` resolves a relative `$id` against the schema file and reads a `package.json` or a schema with a byte order mark, and file names with a `"` no longer make the generated code invalid.
+  - `ValidationError` resolves an anchor in a schema with a relative `$id`, and shows a `true` or `false` schema of a missing required property.
+
+- Do not overflow the stack when an error message describes a `not` that points back to a schema it is in. (by [@alexander-akait](https://github.com/alexander-akait) in [#254](https://github.com/webpack/schema-utils/pull/254))
+
+  Export the `SchemaUtilErrorObject` and `PostFormatter` types from the package root.
+
 ## 4.8.5
 
 ### Patch Changes
