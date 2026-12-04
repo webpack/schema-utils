@@ -1,7 +1,5 @@
-/** @typedef {import("ajv").default} Ajv */
-/** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
-/** @typedef {import("ajv").KeywordCxt} KeywordCxt */
-/** @typedef {import("./validate").Schema} Schema */
+/** @import { default as Ajv, AnySchemaObject, KeywordCxt } from "ajv" */
+/** @import { Schema } from "./validate.js" */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */

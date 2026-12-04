@@ -8,10 +8,6 @@ export default defineConfig([
     extends: [configs["node-recommended-dirty"]],
     rules: {
       "n/prefer-node-protocol": "off",
-      // A `@typedef` is exported in the generated declarations, an `@import` is not, and the
-      // types are part of the public API
-      "webpack/prefer-import-tag": "off",
-      "webpack/no-duplicate-import-tag": "off",
     },
   },
   {

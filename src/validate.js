@@ -42,10 +42,8 @@ const getAjv = memoize(() => {
   return ajv;
 });
 
-/** @typedef {import("json-schema").JSONSchema4} JSONSchema4 */
-/** @typedef {import("json-schema").JSONSchema6} JSONSchema6 */
-/** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
-/** @typedef {import("ajv").ErrorObject} ErrorObject */
+/** @import { JSONSchema4, JSONSchema6, JSONSchema7 } from "json-schema" */
+/** @import { ErrorObject } from "ajv" */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */

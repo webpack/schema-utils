@@ -1,12 +1,8 @@
 import memoize from "./util/memorize";
 
-/** @typedef {import("json-schema").JSONSchema6} JSONSchema6 */
-/** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
+/** @import { JSONSchema7 } from "json-schema" */
 
-/** @typedef {import("./validate").Schema} Schema */
-/** @typedef {import("./validate").ValidationErrorConfiguration} ValidationErrorConfiguration */
-/** @typedef {import("./validate").PostFormatter} PostFormatter */
-/** @typedef {import("./validate").SchemaUtilErrorObject} SchemaUtilErrorObject */
+/** @import { Schema, ValidationErrorConfiguration, PostFormatter, SchemaUtilErrorObject } from "./validate.js" */
 
 // eslint-disable-next-line jsdoc/reject-any-type
 /** @typedef {any} EXPECTED_ANY */

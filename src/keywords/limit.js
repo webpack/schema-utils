@@ -1,8 +1,5 @@
-/** @typedef {import("ajv").default} Ajv */
-/** @typedef {import("ajv").Code} Code */
-/** @typedef {import("ajv").Name} Name */
-/** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
-/** @typedef {import("ajv/dist/types").KeywordErrorCxt} KeywordErrorCxt */
+/** @import { default as Ajv, Code, Name, KeywordErrorDefinition } from "ajv" */
+/** @import { KeywordErrorCxt } from "ajv/dist/types" */
 
 /**
  * @param {Ajv} ajv ajv

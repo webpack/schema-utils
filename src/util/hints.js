@@ -6,7 +6,7 @@ const STRING_TYPE_REGEXP = /string$/;
 // including a pattern like `[0-9]*`, and such a one is left to a hint
 const FORMAT_NAME_REGEXP = /^[A-Za-z][A-Za-z\d]*(?:[-_][A-Za-z\d]+)*$/;
 
-/** @typedef {import("../validate").Schema} Schema */
+/** @import { Schema } from "../validate.js" */
 
 /**
  * @param {Schema} schema schema

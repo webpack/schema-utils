@@ -12,13 +12,6 @@ export type ParentError = {
    */
   refs: string[];
 };
-export type JSONSchema6 = import("json-schema").JSONSchema6;
-export type JSONSchema7 = import("json-schema").JSONSchema7;
-export type Schema = import("./validate").Schema;
-export type ValidationErrorConfiguration =
-  import("./validate").ValidationErrorConfiguration;
-export type PostFormatter = import("./validate").PostFormatter;
-export type SchemaUtilErrorObject = import("./validate").SchemaUtilErrorObject;
 export type EXPECTED_ANY = any;
 declare class ValidationError extends Error {
   /**
@@ -155,3 +148,7 @@ declare class ValidationError extends Error {
    */
   formatValidationErrors(errors: SchemaUtilErrorObject[]): string;
 }
+import type { SchemaUtilErrorObject } from "./validate.js";
+import type { Schema } from "./validate.js";
+import type { PostFormatter } from "./validate.js";
+import type { ValidationErrorConfiguration } from "./validate.js";

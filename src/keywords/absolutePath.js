@@ -1,7 +1,4 @@
-/** @typedef {import("ajv").default} Ajv */
-/** @typedef {import("ajv").KeywordCxt} KeywordCxt */
-/** @typedef {import("ajv").KeywordErrorDefinition} KeywordErrorDefinition */
-/** @typedef {import("ajv").Name} Name */
+/** @import { default as Ajv, KeywordCxt, KeywordErrorDefinition } from "ajv" */
 
 // (?:file:(?=\/))? - optional file: scheme, which Node's URL parser takes with any number of
 //   slashes after it, the lookahead leaving the first one to the path itself

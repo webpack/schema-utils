@@ -1,7 +1,4 @@
-/** @typedef {import("ajv").default} Ajv */
-/** @typedef {import("ajv").SchemaValidateFunction} SchemaValidateFunction */
-/** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
-/** @typedef {import("ajv").ValidateFunction} ValidateFunction */
+/** @import { default as Ajv, SchemaValidateFunction, AnySchemaObject } from "ajv" */
 
 // The keywords a schema with `undefinedAsNull` can have besides `enum`: none of them validates
 const ANNOTATIONS = new Set([
