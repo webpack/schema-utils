@@ -17,6 +17,23 @@ Options:
   --minify  drop the error objects a check never reports and minify it with webpack's
             minifier, which needs webpack 5.112.0 or later, for a smaller module that loads faster`;
 
+const parseJson = require("./util/json").default;
+
+/**
+ * @param {string} url URL
+ * @returns {boolean} whether it is an absolute URL, with a scheme
+ */
+function isAbsoluteUrl(url) {
+  try {
+    // eslint-disable-next-line no-new
+    new URL(url);
+
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
 /**
  * @param {string} schemaPath path of the schema
  * @returns {string} path of its check
@@ -46,7 +63,7 @@ function isModule(file) {
 
     if (typeof content !== "undefined") {
       try {
-        return JSON.parse(content).type === "module";
+        return parseJson(content).type === "module";
       } catch (_err) {
         return false;
       }
@@ -129,11 +146,15 @@ async function cli(args, io) {
     let code;
 
     try {
-      const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+      const schema = parseJson(fs.readFileSync(schemaPath, "utf8"));
+      const schemaUrl = pathToFileURL(schemaPath);
 
-      // A relative `$ref` to another file resolves against the schema itself
+      // A relative `$ref` to another file resolves against the schema itself, so does a relative
+      // `$id`, i.e. `options.json`, which has no base to resolve a `$ref` against otherwise
       if (typeof schema.$id === "undefined") {
-        schema.$id = pathToFileURL(schemaPath).href;
+        schema.$id = schemaUrl.href;
+      } else if (typeof schema.$id === "string" && !isAbsoluteUrl(schema.$id)) {
+        schema.$id = new URL(schema.$id, schemaUrl).href;
       }
 
       code = await precompile(schema, { esm: isModule(checkPath), minify });

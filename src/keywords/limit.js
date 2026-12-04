@@ -108,24 +108,82 @@ function addLimitKeyword(ajv) {
         const { opts, self } = it;
         if (!opts.validateFormats) return;
 
-        // The inclusive check is performed by the exclusive keyword when it is used as a flag
-        const exclusiveSibling = inclusiveToExclusive[keyword];
+        /**
+         * @param {string} name keyword
+         * @returns {KeywordCxt} context of another keyword of the same schema
+         */
+        const getCxt = (name) =>
+          new KeywordCxt(
+            it,
+            // eslint-disable-next-line jsdoc/reject-any-type
+            /** @type {any} */
+            (self.RULES.all[name]).definition,
+            name,
+          );
 
-        if (exclusiveSibling && parentSchema[exclusiveSibling] === true) {
-          return;
+        /**
+         * Same as `fail$data` does for `$data` keywords: skip a missing limit and fail a limit of
+         * an invalid type.
+         * @param {KeywordCxt} limitCxt context of the keyword with the limit
+         * @param {Code} failCode fail code
+         * @returns {Code} fail code with the checks of a `$data` limit
+         */
+        const checkLimit = (limitCxt, failCode) => {
+          if (!limitCxt.$data) {
+            return failCode;
+          }
+
+          const limit = limitCxt.schemaCode;
+
+          return _`${limit} !== undefined && (${or(
+            _`typeof ${limit} != "string" && typeof ${limit} != "number"`,
+            failCode,
+          )})`;
+        };
+
+        /**
+         * @param {Name} fmt fmt
+         * @param {Code | number | string | boolean} limit limit
+         * @returns {Code} code
+         */
+        function compareCode(fmt, limit) {
+          return _`${fmt}.compare(${data}, ${limit}) ${
+            keywords[/** @type {keyof typeof keywords} */ (keyword)].fail
+          } 0`;
         }
 
-        /** @type {Code | number | string | boolean} */
-        let schemaCode = cxt.schemaCode; // eslint-disable-line prefer-destructuring
         /**
+         * Wraps the whole fail code, i.e. to skip the check
          * @param {Code} failCode fail code
-         * @returns {Code} fail code with extra `$data` limit checks
+         * @returns {Code} fail code
          */
         let wrapFailCode = (failCode) => failCode;
+        /** @type {(fmt: Name) => Code} */
+        let limitFailCode = (fmt) =>
+          compareCode(fmt, /** @type {Code} */ (cxt.schemaCode));
 
-        if (typeof schema === "boolean") {
-          const inclusiveKeyword = exclusiveFlagFor[keyword];
+        const exclusiveSibling = inclusiveToExclusive[keyword];
+        const inclusiveKeyword = exclusiveFlagFor[keyword];
 
+        if (exclusiveSibling) {
+          const flag = parentSchema[exclusiveSibling];
+
+          // The inclusive check is performed by the exclusive keyword when it is used as a flag
+          if (flag === true) {
+            return;
+          }
+
+          if (
+            typeof flag === "object" &&
+            flag !== null &&
+            typeof flag.$data === "string"
+          ) {
+            const flagCode = getCxt(exclusiveSibling).schemaCode;
+
+            wrapFailCode = (failCode) =>
+              _`${flagCode} !== true && (${failCode})`;
+          }
+        } else if (typeof schema === "boolean") {
           if (
             !schema ||
             typeof parentSchema[inclusiveKeyword] === "undefined"
@@ -133,47 +191,39 @@ function addLimitKeyword(ajv) {
             return;
           }
 
-          const limitCxt = new KeywordCxt(
-            it,
-            // eslint-disable-next-line jsdoc/reject-any-type
-            /** @type {any} */
-            (self.RULES.all[inclusiveKeyword]).definition,
-            inclusiveKeyword,
-          );
+          const limitCxt = getCxt(inclusiveKeyword);
 
-          ({ schemaCode } = limitCxt);
+          // A missing `$data` limit skips the whole check, the format checks included
+          wrapFailCode = (failCode) => checkLimit(limitCxt, failCode);
+          limitFailCode = (fmt) => compareCode(fmt, limitCxt.schemaCode);
+          cxt.setParams({ limit: /** @type {Code} */ (limitCxt.schemaCode) });
+        } else if (cxt.$data) {
+          // `$data` can be a flag as well as a limit, it is only known when validating
+          const value = /** @type {Code} */ (cxt.schemaCode);
+          const limitCxt =
+            typeof parentSchema[inclusiveKeyword] === "undefined"
+              ? undefined
+              : getCxt(inclusiveKeyword);
 
-          if (limitCxt.$data) {
-            const limit = schemaCode;
+          const limit = limitCxt
+            ? _`typeof ${value} == "boolean" ? ${limitCxt.schemaCode} : ${value}`
+            : value;
 
-            // Same as `fail$data` does for `$data` keywords: skip missing limits
-            // and fail limits of invalid type
-            wrapFailCode = (failCode) =>
-              _`${limit} !== undefined && (${or(
-                _`typeof ${limit} != "string" && typeof ${limit} != "number"`,
-                failCode,
-              )})`;
+          // A flag that turns the comparison off skips the whole check, the format checks included
+          wrapFailCode = (failCode) =>
+            _`typeof ${value} == "boolean" ? ${
+              limitCxt
+                ? _`${value} && (${checkLimit(limitCxt, failCode)})`
+                : _`false`
+            } : (${failCode})`;
+          limitFailCode = (fmt) => compareCode(fmt, limit);
+
+          if (limitCxt) {
+            cxt.setParams({ limit });
           }
-
-          cxt.setParams({ limit: /** @type {Code} */ (schemaCode) });
         }
-        const fCxt = new KeywordCxt(
-          it,
-          // eslint-disable-next-line jsdoc/reject-any-type
-          /** @type {any} */
-          (self.RULES.all.format).definition,
-          "format",
-        );
 
-        /**
-         * @param {Name} fmt fmt
-         * @returns {Code} code
-         */
-        function compareCode(fmt) {
-          return _`${fmt}.compare(${data}, ${schemaCode}) ${
-            keywords[/** @type {keyof typeof keywords} */ (keyword)].fail
-          } 0`;
-        }
+        const fCxt = getCxt("format");
 
         /**
          * @returns {void}
@@ -183,16 +233,22 @@ function addLimitKeyword(ajv) {
             ref: self.formats,
             code: opts.code.formats,
           });
-          const fmt = gen.const("fmt", _`${fmts}[${fCxt.schemaCode}]`);
-
-          const failCode = or(
-            _`typeof ${fmt} != "object"`,
-            _`${fmt} instanceof RegExp`,
-            _`typeof ${fmt}.compare != "function"`,
-            compareCode(fmt),
+          const fmt = gen.const(
+            "fmt",
+            _`Object.prototype.hasOwnProperty.call(${fmts}, ${fCxt.schemaCode}) ? ${fmts}[${fCxt.schemaCode}] : undefined`,
           );
 
-          cxt.fail$data(wrapFailCode(failCode));
+          // A missing or unknown format is not compared, like `format` does not check it
+          cxt.fail$data(
+            wrapFailCode(
+              _`${fmt} !== undefined && ${fmt} !== true && (${or(
+                _`typeof ${fmt} != "object"`,
+                _`${fmt} instanceof RegExp`,
+                _`typeof ${fmt}.compare != "function"`,
+                limitFailCode(fmt),
+              )})`,
+            ),
+          );
         }
 
         /**
@@ -224,7 +280,7 @@ function addLimitKeyword(ajv) {
               : undefined,
           });
 
-          cxt.fail$data(wrapFailCode(compareCode(fmt)));
+          cxt.fail$data(wrapFailCode(limitFailCode(fmt)));
         }
 
         if (fCxt.$data) {

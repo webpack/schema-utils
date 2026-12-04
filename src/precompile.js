@@ -81,10 +81,10 @@ function addKeywords(ajv, hoist) {
       const absolutePathRegExp = hoist
         ? gen.scopeValue("pattern", {
             key: "absolutePath",
-            ref: /^(?:file:(?=\/))?(?:[A-Za-z]:(\\|\/)|\\\\|\/)/i,
-            code: _`/^(?:file:(?=\\/))?(?:[A-Za-z]:(\\\\|\\/)|\\\\\\\\|\\/)/i`,
+            ref: /^(?:file:(?=\/))?(?:[A-Za-z]:(\\|\/)|\\|\/)/i,
+            code: _`/^(?:file:(?=\\/))?(?:[A-Za-z]:(\\\\|\\/)|\\\\|\\/)/i`,
           })
-        : _`/^(?:file:(?=\\/))?(?:[A-Za-z]:(\\\\|\\/)|\\\\\\\\|\\/)/i`;
+        : _`/^(?:file:(?=\\/))?(?:[A-Za-z]:(\\\\|\\/)|\\\\|\\/)/i`;
 
       cxt.fail(
         _`${data}.includes("!") || ${absolutePathRegExp}.test(${data}) !== ${schema}`,
@@ -106,7 +106,7 @@ function addKeywords(ajv, hoist) {
       // the way the full validation sets it, so a passing check leaves the same value behind
       if (
         !schema ||
-        typeof parentSchema.enum === "undefined" ||
+        !require("./keywords/undefinedAsNull").acceptsNull(parentSchema) ||
         it.parentData === undefined ||
         it.parentDataProperty === undefined
       ) {
@@ -189,31 +189,196 @@ const SCHEMA_MAP_KEYWORDS = [
 const STRUCTURE_KEYWORDS = ["$id", "$schema", "$defs", "definitions"];
 
 /**
- * Removes every keyword that does not validate, i.e. `title`, `description` and `link`.
+ * The JSON pointers `$ref`s point to, as a tree of their segments.
+ * @typedef {object} RefTargets
+ * @property {Map<string, RefTargets>} children targets below, by segment
+ * @property {boolean} target whether a `$ref` points here
+ */
+
+/**
+ * @returns {RefTargets} empty tree
+ */
+function createRefTargets() {
+  return { children: new Map(), target: false };
+}
+
+/**
+ * Adds the JSON pointer of every `$ref` in a schema to the targets. A pointer is taken for every
+ * document, an extra subtree kept where a pointer matches one that is not its target is harmless.
+ * @param {EXPECTED_ANY} schema schema
+ * @param {RefTargets} targets targets to add to
+ * @returns {RefTargets} targets
+ */
+function collectRefTargets(schema, targets) {
+  /** @type {Set<EXPECTED_ANY>} */
+  const seen = new Set();
+  const stack = [schema];
+
+  while (stack.length > 0) {
+    const node = stack.pop();
+
+    if (!node || typeof node !== "object" || seen.has(node)) {
+      continue;
+    }
+
+    seen.add(node);
+
+    if (typeof node.$ref === "string") {
+      const hashIndex = node.$ref.indexOf("#");
+      let pointer = hashIndex === -1 ? "" : node.$ref.slice(hashIndex + 1);
+
+      try {
+        pointer = decodeURIComponent(pointer);
+      } catch (_err) {
+        // Not percent-encoded
+      }
+
+      if (pointer.startsWith("/")) {
+        let target = targets;
+
+        for (const segment of pointer.slice(1).split("/")) {
+          const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+          let child = target.children.get(key);
+
+          if (!child) {
+            child = createRefTargets();
+            target.children.set(key, child);
+          }
+
+          target = child;
+        }
+
+        target.target = true;
+      }
+    }
+
+    for (const key of Object.keys(node)) {
+      stack.push(node[key]);
+    }
+  }
+
+  return targets;
+}
+
+/**
+ * @param {RefTargets[]} targets targets of a node
+ * @param {string} key key in the node
+ * @returns {RefTargets[]} targets of the value at the key
+ */
+function childTargets(targets, key) {
+  /** @type {RefTargets[]} */
+  const result = [];
+
+  for (const target of targets) {
+    const child = target.children.get(key);
+
+    if (child) {
+      result.push(child);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Keeps the parts of a value that is not a schema that `$ref`s point into.
+ * @param {EXPECTED_ANY} value value
+ * @param {RefTargets[]} targets targets in the value
+ * @param {Set<string>} keywords validation keywords
+ * @param {RefTargets} documentTargets targets of a whole document, for a schema with an `$id`
+ * @returns {EXPECTED_ANY} the parts of the value
+ */
+function keepRefTargets(value, targets, keywords, documentTargets) {
+  if (targets.some((target) => target.target)) {
+    // `stripAnnotations` and this one call each other
+    // eslint-disable-next-line no-use-before-define
+    return stripAnnotations(value, keywords, documentTargets, targets);
+  }
+
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  /** @type {Record<string, EXPECTED_ANY>} */
+  const result = Array.isArray(value) ? [] : {};
+
+  for (const key of Object.keys(value)) {
+    const inner = childTargets(targets, key);
+
+    if (inner.length > 0) {
+      result[key] = keepRefTargets(
+        value[key],
+        inner,
+        keywords,
+        documentTargets,
+      );
+    }
+  }
+
+  // Ajv resolves a JSON pointer against the `$id`s it passes through
+  if (!Array.isArray(value) && typeof value.$id === "string") {
+    result.$id = value.$id;
+  }
+
+  return result;
+}
+
+/**
+ * Removes every keyword that does not validate, i.e. `title`, `description` and `link`, unless a
+ * `$ref` points into it, i.e. `#/components/Name`.
  *
  * WHY: the generated code embeds the parts of the schema its error objects point to, so the
  * annotations would only make the module bigger and slower to load.
  * @param {EXPECTED_ANY} schema schema
  * @param {Set<string>} keywords validation keywords
+ * @param {RefTargets} documentTargets the JSON pointers `$ref`s point to
+ * @param {RefTargets[]=} parentTargets targets in this schema, from the documents it is in
  * @returns {EXPECTED_ANY} schema without the annotations
  */
-function stripAnnotations(schema, keywords) {
+function stripAnnotations(
+  schema,
+  keywords,
+  documentTargets,
+  parentTargets = [documentTargets],
+) {
   if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
     return schema;
   }
+
+  // A schema with an `$id` is a document of its own, its `$ref`s point from its root
+  const targets =
+    typeof schema.$id === "string" &&
+    !schema.$id.startsWith("#") &&
+    !parentTargets.includes(documentTargets)
+      ? [...parentTargets, documentTargets]
+      : parentTargets;
 
   /** @type {Record<string, EXPECTED_ANY>} */
   const result = {};
 
   for (const key of Object.keys(schema)) {
-    if (!keywords.has(key)) continue;
-
     const value = schema[key];
+    const inner = childTargets(targets, key);
+
+    if (!keywords.has(key)) {
+      if (inner.length > 0) {
+        result[key] = keepRefTargets(value, inner, keywords, documentTargets);
+      }
+
+      continue;
+    }
 
     if (SCHEMA_ARRAY_KEYWORDS.includes(key) && Array.isArray(value)) {
-      result[key] = value.map((item) => stripAnnotations(item, keywords));
+      result[key] = value.map((item, index) =>
+        stripAnnotations(
+          item,
+          keywords,
+          documentTargets,
+          childTargets(inner, String(index)),
+        ),
+      );
     } else if (SCHEMA_KEYWORDS.includes(key)) {
-      result[key] = stripAnnotations(value, keywords);
+      result[key] = stripAnnotations(value, keywords, documentTargets, inner);
     } else if (
       SCHEMA_MAP_KEYWORDS.includes(key) &&
       value &&
@@ -226,10 +391,20 @@ function stripAnnotations(schema, keywords) {
         // A `dependencies` entry is either a schema or an array of property names
         map[name] = Array.isArray(value[name])
           ? value[name]
-          : stripAnnotations(value[name], keywords);
+          : stripAnnotations(
+              value[name],
+              keywords,
+              documentTargets,
+              childTargets(inner, name),
+            );
       }
 
       result[key] = map;
+    } else if (key === "undefinedAsNull") {
+      // Decided on the whole schema, the keys stripped here can make it not accept `null`
+      result[key] =
+        Boolean(value) &&
+        require("./keywords/undefinedAsNull").acceptsNull(schema);
     } else {
       result[key] = value;
     }
@@ -253,7 +428,9 @@ async function loadFileSchema(uri) {
   const { readFileSync } = require("fs");
   const { fileURLToPath } = require("url");
 
-  return JSON.parse(readFileSync(fileURLToPath(uri), "utf8"));
+  return require("./util/json").default(
+    readFileSync(fileURLToPath(uri), "utf8"),
+  );
 }
 
 /**
@@ -346,28 +523,38 @@ async function precompile(schema, options = {}) {
   const esm = Boolean(options.esm);
 
   // The same options as the full validation in `validate.js`, without the ones that only shape
-  // the errors - a check only says whether the value is valid
-  const ajv = new Ajv({
-    strict: false,
-    $data: true,
-    messages: false,
-    code: {
-      source: true,
-      optimize: true,
-      esm,
-      formats: esm
-        ? _`${new Name(RUNTIME_BINDING)}.formats`
-        : _`require(${RUNTIME}).formats`,
-    },
-  });
+  // the errors - a check only says whether the value is valid. `allErrors` too: without it a
+  // branch of an `anyOf` stops at its first failing keyword, before `undefinedAsNull` sets a value
+  // the next branch sees, so the check could accept a value the full validation rejects. A valid
+  // value runs the same code either way.
+  const createAjv = () => {
+    const ajv = new Ajv({
+      strict: false,
+      allErrors: true,
+      $data: true,
+      messages: false,
+      code: {
+        source: true,
+        optimize: true,
+        esm,
+        formats: esm
+          ? _`${new Name(RUNTIME_BINDING)}.formats`
+          : _`require(${RUNTIME}).formats`,
+      },
+    });
 
-  ajvKeywords(ajv, ["patternRequired"]);
-  addFormats(ajv);
+    ajvKeywords(ajv, ["patternRequired"]);
+    addFormats(ajv);
 
-  const addLimitKeyword = require("./keywords/limit").default;
+    const addLimitKeyword = require("./keywords/limit").default;
 
-  addLimitKeyword(ajv);
-  addKeywords(ajv, Boolean(options.minify));
+    addLimitKeyword(ajv);
+    addKeywords(ajv, Boolean(options.minify));
+
+    return ajv;
+  };
+
+  const ajv = createAjv();
 
   const keywords = new Set([
     ...Object.keys(ajv.RULES.all),
@@ -377,13 +564,48 @@ async function precompile(schema, options = {}) {
   /** @type {string[]} */
   const loaded = [];
 
+  // Every pointer of every schema, a `$ref` in one file can point into another one
+  const refTargets = collectRefTargets(schema, createRefTargets());
+  /** @type {Map<string, Promise<AnySchemaObject>>} */
+  const schemas = new Map();
+  /**
+   * @param {string} uri absolute URI of the schema
+   * @returns {Promise<AnySchemaObject>} schema
+   */
+  const loadOnce = (uri) => {
+    let loadedSchema = schemas.get(uri);
+
+    if (!loadedSchema) {
+      loadedSchema = loadSchema(uri);
+      schemas.set(uri, loadedSchema);
+    }
+
+    return loadedSchema;
+  };
+
+  // A file loaded later can point into one loaded before, which is stripped by then, so every
+  // file is loaded with the schemas as they are first, to know every pointer before stripping
+  const discoveryAjv = createAjv();
+
+  discoveryAjv.opts.loadSchema = async (uri) => {
+    const loadedSchema = await loadOnce(uri);
+
+    collectRefTargets(loadedSchema, refTargets);
+
+    return loadedSchema;
+  };
+
+  await discoveryAjv.compileAsync(schema);
+
   ajv.opts.loadSchema = async (uri) => {
     loaded.push(uri);
 
-    return stripAnnotations(await loadSchema(uri), keywords);
+    return stripAnnotations(await loadOnce(uri), keywords, refTargets);
   };
 
-  const validate = await ajv.compileAsync(stripAnnotations(schema, keywords));
+  const validate = await ajv.compileAsync(
+    stripAnnotations(schema, keywords, refTargets),
+  );
 
   let code = useRuntime(
     standaloneCode(ajv, validate),
@@ -407,9 +629,13 @@ async function precompile(schema, options = {}) {
       .sort((a, b) => b.length - a.length);
 
     for (const url of urls) {
-      code = code
-        .split(url)
-        .join(path.relative(dir, fileURLToPath(url)).replace(/\\/g, "/"));
+      // The URL is in a string, or in the `sourceURL` comment, of the code, its path is put there
+      // escaped, a file name can have a `"` or a `\` in it
+      const relativePath = JSON.stringify(
+        path.relative(dir, fileURLToPath(url)).replace(/\\/g, "/"),
+      ).slice(1, -1);
+
+      code = code.split(url).join(relativePath);
     }
   }
 
