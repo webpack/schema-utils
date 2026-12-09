@@ -6,7 +6,9 @@
 /** @typedef {import("ajv").ValidateFunction} ValidateFunction */
 /* eslint-enable webpack/prefer-import-tag */
 
-// The keywords a schema with `undefinedAsNull` can have besides `enum`: none of them validates
+// The keywords a schema with `undefinedAsNull` can have besides `enum`: none of them validates.
+// `cli`, `tsType` and `added` are webpack schema annotations (CLI flags, the TypeScript type
+// string, and `@since`); they do not constrain the value.
 const ANNOTATIONS = new Set([
   "undefinedAsNull",
   "enum",
@@ -23,6 +25,9 @@ const ANNOTATIONS = new Set([
   "$schema",
   "$defs",
   "definitions",
+  "cli",
+  "tsType",
+  "added",
 ]);
 
 /**

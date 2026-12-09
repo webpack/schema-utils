@@ -329,6 +329,42 @@ describe("undefinedAsNull", () => {
     expect(checked.list[0]).toBeNull();
   });
 
+  it("should still set null with webpack schema annotations", async () => {
+    // webpack's Falsy definition carries cli / tsType / description beside the enum
+    const schema = {
+      type: "object",
+      properties: {
+        plugins: {
+          type: "array",
+          items: {
+            anyOf: [
+              {
+                description:
+                  "These values will be ignored by webpack and created to be used with '&&' or '||' to improve readability of configurations.",
+                cli: { exclude: true },
+                enum: [false, 0, "", null],
+                undefinedAsNull: true,
+                tsType: "false | 0 | '' | null | undefined",
+                added: "5.0.0",
+              },
+              {
+                type: "object",
+                properties: { apply: { instanceof: "Function" } },
+              },
+            ],
+          },
+        },
+      },
+    };
+    const validated = { plugins: [undefined] };
+    const checked = { plugins: [undefined] };
+
+    expect(getMessage(schema, validated)).toBeUndefined();
+    expect((await getCheck(schema))(checked)).toBe(true);
+    expect(validated.plugins[0]).toBeNull();
+    expect(checked.plugins[0]).toBeNull();
+  });
+
   it("should not set null with a type, undefined fails a type anyway", () => {
     const options = { list: [undefined] };
 
