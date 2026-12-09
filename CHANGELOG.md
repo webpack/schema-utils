@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.8.7
+
+### Patch Changes
+
+- Treat webpack schema annotations as non-validating for `undefinedAsNull`. (by [@alexander-akait](https://github.com/alexander-akait) in [#256](https://github.com/webpack/schema-utils/pull/256))
+
 ## 4.8.6
 
 ### Patch Changes
