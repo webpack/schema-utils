@@ -133,10 +133,11 @@ function addKeywords(ajv, hoist) {
   });
 }
 
+// Written into a check by their source, so each must use nothing declared outside it.
 // Each helper is required by its own name: a request built from the name would make a bundler
 // that bundles `schema-utils` parse every file in `ajv/dist/runtime`
 const INLINE_HELPERS = {
-  equal: () => require("ajv/dist/runtime/equal").default,
+  equal: () => require("./util/equal"),
   ucs2length: () => require("ajv/dist/runtime/ucs2length").default,
 };
 

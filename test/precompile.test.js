@@ -212,6 +212,61 @@ describe("precompile", () => {
       expect(code).not.toMatch(/require\(|module\.exports/);
     });
 
+    it("should inline an `equal` that needs nothing outside it and answers as ajv's", () => {
+      const equal = require("../src/util/equal");
+      const ajvEqual = require("ajv/dist/runtime/equal").default;
+
+      // eslint-disable-next-line no-new-func
+      const inlined = new Function(`return (${equal.toString()})`)();
+      const bare = Object.assign(Object.create(null), { a: 1 });
+      const values = [
+        undefined,
+        null,
+        0,
+        1,
+        NaN,
+        "",
+        "a",
+        true,
+        [],
+        [1],
+        [1, 2],
+        [[1]],
+        {},
+        { a: 1 },
+        { a: 2 },
+        { b: 1 },
+        { a: undefined },
+        { b: undefined },
+        { a: 1, b: [{ c: null }] },
+        { a: { toString: 1 } },
+        bare,
+        /a/,
+        /a/g,
+        new Date(0),
+        new Date(1),
+      ];
+      const copies = [
+        [1, 2],
+        { a: 1, b: [{ c: null }] },
+        /a/g,
+        new Date(1),
+        NaN,
+        [NaN],
+      ];
+
+      for (const a of values) {
+        for (const b of [...values, ...copies]) {
+          expect(inlined(a, b)).toBe(ajvEqual(a, b));
+        }
+      }
+
+      // Before `fast-deep-equal` 3.1.5 two objects without a prototype threw
+      expect(inlined(bare, Object.assign(Object.create(null), bare))).toBe(
+        true,
+      );
+    });
+
     it("should minify with webpack's SourceProcessor where it has one", async () => {
       /** @type {Record<string, EXPECTED_ANY>[]} */
       const runs = [];
