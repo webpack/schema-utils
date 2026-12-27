@@ -256,6 +256,51 @@ describe("precompile", () => {
       }
     });
 
+    it("should apply webpack's compression and mangle plugins where it has them", async () => {
+      const compressionPlugin = { option: "compress" };
+      const manglePlugin = { option: "mangle" };
+      /** @type {EXPECTED_ANY[]} */
+      const used = [];
+
+      jest.doMock("webpack", () => ({
+        javascript: {
+          syntax: {
+            compressionPlugin,
+            manglePlugin,
+            SourceProcessor: class {
+              /**
+               * @param {EXPECTED_ANY} plugin plugin
+               * @returns {this} this
+               */
+              use(plugin) {
+                used.push(plugin);
+                return this;
+              }
+
+              /**
+               * @param {string} code code
+               * @returns {{ code: string }} the code
+               */
+              process(code) {
+                return { code: `/* ${used.length} plugins */${code.length}` };
+              }
+            },
+          },
+        },
+      }));
+
+      try {
+        const code = await precompile(schema, { minify: true });
+
+        expect(code).toMatch(/\/\* 2 plugins \*\/\d+$/);
+        expect(used).toEqual([compressionPlugin, manglePlugin]);
+      } finally {
+        jest.dontMock("webpack");
+        // A mock once required stays in the registry for the next `doMock`.
+        jest.resetModules();
+      }
+    });
+
     it("should ask for webpack when it has no minifier", async () => {
       // webpack before 5.112.0
       jest.doMock("webpack", () => ({}));
