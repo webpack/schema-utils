@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.8.8
+
+### Patch Changes
+
+- Compress and mangle a check precompiled with `minify` on webpack 5.114.3 and later. (by [@alexander-akait](https://github.com/alexander-akait) in [#259](https://github.com/webpack/schema-utils/pull/259))
+
+- Keep a check precompiled with `minify` working with `fast-deep-equal` 3.1.5. (by [@alexander-akait](https://github.com/alexander-akait) in [#259](https://github.com/webpack/schema-utils/pull/259))
+
 ## 4.8.7
 
 ### Patch Changes
