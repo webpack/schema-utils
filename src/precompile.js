@@ -133,10 +133,11 @@ function addKeywords(ajv, hoist) {
   });
 }
 
+// Written into a check by their source, so each must use nothing declared outside it.
 // Each helper is required by its own name: a request built from the name would make a bundler
 // that bundles `schema-utils` parse every file in `ajv/dist/runtime`
 const INLINE_HELPERS = {
-  equal: () => require("ajv/dist/runtime/equal").default,
+  equal: () => require("./util/equal"),
   ucs2length: () => require("ajv/dist/runtime/ucs2length").default,
 };
 
@@ -465,9 +466,17 @@ async function minify(code, esm) {
     ).javascript;
 
     if (syntax.SourceProcessor) {
-      // One `SourceProcessor` run reads, mangles, compresses and prints it.
+      // One `SourceProcessor` run reads, compresses, mangles and prints it.
+      const processor = new syntax.SourceProcessor();
+
+      // webpack 5.114.3 and later compress and mangle in plugins, and only
+      // print without them; earlier versions do both by the options alone.
+      if (syntax.compressionPlugin && syntax.manglePlugin) {
+        processor.use(syntax.compressionPlugin).use(syntax.manglePlugin);
+      }
+
       minifyWith = (source, options) =>
-        new syntax.SourceProcessor().process(source, {
+        processor.process(source, {
           ...options,
           sourceType: esm ? "module" : "script",
           mode: "minify",

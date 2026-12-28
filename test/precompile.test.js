@@ -212,6 +212,61 @@ describe("precompile", () => {
       expect(code).not.toMatch(/require\(|module\.exports/);
     });
 
+    it("should inline an `equal` that needs nothing outside it and answers as ajv's", () => {
+      const equal = require("../src/util/equal");
+      const ajvEqual = require("ajv/dist/runtime/equal").default;
+
+      // eslint-disable-next-line no-new-func
+      const inlined = new Function(`return (${equal.toString()})`)();
+      const bare = Object.assign(Object.create(null), { a: 1 });
+      const values = [
+        undefined,
+        null,
+        0,
+        1,
+        NaN,
+        "",
+        "a",
+        true,
+        [],
+        [1],
+        [1, 2],
+        [[1]],
+        {},
+        { a: 1 },
+        { a: 2 },
+        { b: 1 },
+        { a: undefined },
+        { b: undefined },
+        { a: 1, b: [{ c: null }] },
+        { a: { toString: 1 } },
+        bare,
+        /a/,
+        /a/g,
+        new Date(0),
+        new Date(1),
+      ];
+      const copies = [
+        [1, 2],
+        { a: 1, b: [{ c: null }] },
+        /a/g,
+        new Date(1),
+        NaN,
+        [NaN],
+      ];
+
+      for (const a of values) {
+        for (const b of [...values, ...copies]) {
+          expect(inlined(a, b)).toBe(ajvEqual(a, b));
+        }
+      }
+
+      // Before `fast-deep-equal` 3.1.5 two objects without a prototype threw
+      expect(inlined(bare, Object.assign(Object.create(null), bare))).toBe(
+        true,
+      );
+    });
+
     it("should minify with webpack's SourceProcessor where it has one", async () => {
       /** @type {Record<string, EXPECTED_ANY>[]} */
       const runs = [];
@@ -249,6 +304,51 @@ describe("precompile", () => {
             mode: "minify",
           },
         ]);
+      } finally {
+        jest.dontMock("webpack");
+        // A mock once required stays in the registry for the next `doMock`.
+        jest.resetModules();
+      }
+    });
+
+    it("should apply webpack's compression and mangle plugins where it has them", async () => {
+      const compressionPlugin = { option: "compress" };
+      const manglePlugin = { option: "mangle" };
+      /** @type {EXPECTED_ANY[]} */
+      const used = [];
+
+      jest.doMock("webpack", () => ({
+        javascript: {
+          syntax: {
+            compressionPlugin,
+            manglePlugin,
+            SourceProcessor: class {
+              /**
+               * @param {EXPECTED_ANY} plugin plugin
+               * @returns {this} this
+               */
+              use(plugin) {
+                used.push(plugin);
+                return this;
+              }
+
+              /**
+               * @param {string} code code
+               * @returns {{ code: string }} the code
+               */
+              process(code) {
+                return { code: `/* ${used.length} plugins */${code.length}` };
+              }
+            },
+          },
+        },
+      }));
+
+      try {
+        const code = await precompile(schema, { minify: true });
+
+        expect(code).toMatch(/\/\* 2 plugins \*\/\d+$/);
+        expect(used).toEqual([compressionPlugin, manglePlugin]);
       } finally {
         jest.dontMock("webpack");
         // A mock once required stays in the registry for the next `doMock`.
