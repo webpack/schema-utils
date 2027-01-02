@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.8.9
+
+### Patch Changes
+
+- Update `ajv` and `ajv-keywords`, and generate the type declarations with TypeScript 7. (by [@alexander-akait](https://github.com/alexander-akait) in [#261](https://github.com/webpack/schema-utils/pull/261))
+
 ## 4.8.8
 
 ### Patch Changes
