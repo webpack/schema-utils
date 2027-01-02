@@ -1,13 +1,12 @@
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
+/* eslint-disable jsdoc/reject-any-type */
 
 /**
  * Deep equality with the answers of `fast-deep-equal`, which `ajv` compares with.
  *
  * WHY: a minified check gets this function by its source, so it must use nothing declared outside
  * it. The one of `fast-deep-equal` does since 3.1.5, and coverage counters would as well.
- * @param {EXPECTED_ANY} a a value
- * @param {EXPECTED_ANY} b another value
+ * @param {any} a a value
+ * @param {any} b another value
  * @returns {boolean} whether both are equal
  */
 /* istanbul ignore next */
@@ -38,7 +37,7 @@ function equal(a, b) {
   // A value with its own conversion, as a `Date`, is compared by it
   for (const name of ["valueOf", "toString"]) {
     if (
-      a[name] !== /** @type {EXPECTED_ANY} */ (Object.prototype)[name] &&
+      a[name] !== /** @type {any} */ (Object.prototype)[name] &&
       typeof a[name] === "function" &&
       typeof b[name] === "function"
     ) {

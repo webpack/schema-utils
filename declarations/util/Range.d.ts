@@ -1,19 +1,9 @@
-/**
- * @typedef {[number, boolean]} RangeValue
- */
 export = Range;
-type RangeValue = [number, boolean];
-type RangeValueCallback = (rangeValue: RangeValue) => boolean;
-/**
- * @callback RangeValueCallback
- * @param {RangeValue} rangeValue
- * @returns {boolean}
- */
 declare class Range {
-  /** @type {RangeValue[]} */
-  _left: RangeValue[];
-  /** @type {RangeValue[]} */
-  _right: RangeValue[];
+  /** @type {[number, boolean][]} */
+  _left: [number, boolean][];
+  /** @type {[number, boolean][]} */
+  _right: [number, boolean][];
   /**
    * @param {"left" | "right"} side side
    * @param {boolean} exclusive exclusive
@@ -53,11 +43,14 @@ declare class Range {
     logic: boolean,
   ): string;
   /**
-   * @param {RangeValue[]} values values
+   * @param {[number, boolean][]} values values
    * @param {boolean} logic is not logic applied
-   * @returns {RangeValue} computed value and it's exclusive flag
+   * @returns {[number, boolean]} computed value and it's exclusive flag
    */
-  static getRangeValue(values: RangeValue[], logic: boolean): RangeValue;
+  static getRangeValue(
+    values: [number, boolean][],
+    logic: boolean,
+  ): [number, boolean];
   constructor();
   /**
    * @param {number} value value
@@ -74,7 +67,4 @@ declare class Range {
    * @returns {string} "smart" range string representation
    */
   format(logic?: boolean): string;
-}
-declare namespace Range {
-  export { RangeValue, RangeValueCallback };
 }

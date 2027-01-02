@@ -1,12 +1,4 @@
-/**
- * @typedef {[number, boolean]} RangeValue
- */
-
-/**
- * @callback RangeValueCallback
- * @param {RangeValue} rangeValue
- * @returns {boolean}
- */
+// The types are inline, TypeScript before 7 rejects the declarations of types next to `module.exports`
 
 class Range {
   /**
@@ -75,17 +67,17 @@ class Range {
   }
 
   /**
-   * @param {RangeValue[]} values values
+   * @param {[number, boolean][]} values values
    * @param {boolean} logic is not logic applied
-   * @returns {RangeValue} computed value and it's exclusive flag
+   * @returns {[number, boolean]} computed value and it's exclusive flag
    */
   static getRangeValue(values, logic) {
     let minMax = logic ? Infinity : -Infinity;
     let j = -1;
     const predicate = logic
-      ? /** @type {RangeValueCallback} */
+      ? /** @type {(rangeValue: [number, boolean]) => boolean} */
         ([value]) => value <= minMax
-      : /** @type {RangeValueCallback} */
+      : /** @type {(rangeValue: [number, boolean]) => boolean} */
         ([value]) => value >= minMax;
 
     for (let i = 0; i < values.length; i++) {
@@ -103,9 +95,9 @@ class Range {
   }
 
   constructor() {
-    /** @type {RangeValue[]} */
+    /** @type {[number, boolean][]} */
     this._left = [];
-    /** @type {RangeValue[]} */
+    /** @type {[number, boolean][]} */
     this._right = [];
   }
 

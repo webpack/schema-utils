@@ -18,15 +18,6 @@ export default defineConfig([
     },
   },
   {
-    // Builds the package, on an active LTS release only
-    files: ["scripts/**/*.mjs"],
-    languageOptions: { ecmaVersion: "latest" },
-    rules: {
-      "n/no-unsupported-features/es-syntax": "off",
-      "n/no-unsupported-features/node-builtins": "off",
-    },
-  },
-  {
     files: ["bin/**/*.js"],
     rules: {
       // Node.js has always skipped the hashbang of the file it runs
