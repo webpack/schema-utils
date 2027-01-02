@@ -1,12 +1,12 @@
-export default memoize;
-export type FunctionReturning<T> = () => T;
 /**
  * @template T
  * @typedef {() => T} FunctionReturning
  */
+export type FunctionReturning<T> = () => T;
 /**
  * @template T
  * @param {FunctionReturning<T>} fn memorized function
  * @returns {FunctionReturning<T>} new function
  */
-declare function memoize<T>(fn: FunctionReturning<T>): FunctionReturning<T>;
+declare const memoize: <T>(fn: FunctionReturning<T>) => FunctionReturning<T>;
+export default memoize;

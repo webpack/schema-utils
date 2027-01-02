@@ -10,9 +10,6 @@ import memoize from "./util/memorize";
 /** @typedef {import("./validate").SchemaUtilErrorObject} SchemaUtilErrorObject */
 /* eslint-enable webpack/prefer-import-tag */
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 /** @enum {number} */
 const SPECIFICITY = {
   type: 1,
@@ -53,7 +50,7 @@ const IS_NUMERIC = /^-?\d+$/;
 
 /**
  * @param {string} value value
- * @returns {value is number} true when is number, otherwise false
+ * @returns {boolean} true when is number, otherwise false
  */
 function isNumeric(value) {
   return IS_NUMERIC.test(value);
@@ -80,18 +77,18 @@ function hasOwn(obj, key) {
 }
 
 /**
- * @param {EXPECTED_ANY} value value
- * @param {EXPECTED_ANY[]} ancestors objects the replacer is currently nested in
+ * @param {unknown} value value
+ * @param {unknown[]} ancestors objects the replacer is currently nested in
  * @returns {string} stringified value
  */
 function stringifyWithReplacer(value, ancestors) {
   return JSON.stringify(
     value,
     /**
-     * @this {EXPECTED_ANY}
+     * @this {unknown}
      * @param {string} key key
-     * @param {EXPECTED_ANY} item item
-     * @returns {EXPECTED_ANY} replaced item
+     * @param {unknown} item item
+     * @returns {unknown} replaced item
      */
     function replacer(key, item) {
       if (typeof item === "bigint") {
@@ -122,11 +119,11 @@ function stringifyWithReplacer(value, ancestors) {
 /**
  * `JSON.stringify` that does not throw on a circular structure or a bigint, the data an error
  * carries is anything the user passed.
- * @param {EXPECTED_ANY} value value
+ * @param {unknown} value value
  * @returns {string} stringified value
  */
 function safeStringify(value) {
-  /** @type {EXPECTED_ANY[]} */
+  /** @type {unknown[]} */
   const ancestors = [];
 
   try {
@@ -506,7 +503,7 @@ function canApplyNot(schema) {
 }
 
 /**
- * @param {EXPECTED_ANY} maybeObj maybe obj
+ * @param {unknown} maybeObj maybe obj
  * @returns {boolean} true when value is object, otherwise false
  */
 function isObject(maybeObj) {
@@ -650,12 +647,12 @@ function resolveUri(base, uri) {
 }
 
 /**
- * @param {EXPECTED_ANY} schema schema
+ * @param {unknown} schema schema
  * @param {string} pointer JSON pointer, i.e. `/definitions/a~1b`
  * @returns {Schema | undefined} schema the pointer points to, undefined when there is none
  */
 function getByPointer(schema, pointer) {
-  let schemaPart = schema;
+  let schemaPart = /** @type {Record<string, unknown>} */ (schema);
 
   for (const segment of pointer.slice(1).split("/")) {
     if (typeof schemaPart !== "object" || schemaPart === null) {
@@ -669,10 +666,10 @@ function getByPointer(schema, pointer) {
       return undefined;
     }
 
-    schemaPart = schemaPart[key];
+    schemaPart = /** @type {Record<string, unknown>} */ (schemaPart[key]);
   }
 
-  return schemaPart;
+  return /** @type {Schema} */ (schemaPart);
 }
 
 /**
@@ -813,13 +810,15 @@ class ValidationError extends Error {
     const ids = new Map();
     /** @type {Map<Schema, string>} */
     const bases = new Map();
-    /** @type {Set<EXPECTED_ANY>} */
+    /** @type {Set<unknown>} */
     const seen = new Set();
     /**
      * A node, the base URI of its parent and whether it is a map of schemas by name
-     * @type {[EXPECTED_ANY, string, boolean][]}
+     * @type {[Record<string, unknown>, string, boolean][]}
      */
-    const stack = [[this.schema, "", false]];
+    const stack = [
+      [/** @type {Record<string, unknown>} */ (this.schema), "", false],
+    ];
 
     /**
      * @param {string} key URI
@@ -833,7 +832,7 @@ class ValidationError extends Error {
 
     while (stack.length > 0) {
       const [node, parentBase, isMap] =
-        /** @type {[EXPECTED_ANY, string, boolean]} */ (stack.pop());
+        /** @type {[Record<string, unknown>, string, boolean]} */ (stack.pop());
 
       if (typeof node !== "object" || node === null || seen.has(node)) {
         continue;
@@ -843,7 +842,11 @@ class ValidationError extends Error {
 
       if (isMap || Array.isArray(node)) {
         for (const key of Object.keys(node)) {
-          stack.push([node[key], parentBase, false]);
+          stack.push([
+            /** @type {Record<string, unknown>} */ (node[key]),
+            parentBase,
+            false,
+          ]);
         }
 
         continue;
@@ -884,7 +887,11 @@ class ValidationError extends Error {
           continue;
         }
 
-        stack.push([node[key], documentUri, SCHEMA_MAP_KEYWORDS.has(key)]);
+        stack.push([
+          /** @type {Record<string, unknown>} */ (node[key]),
+          documentUri,
+          SCHEMA_MAP_KEYWORDS.has(key),
+        ]);
       }
     }
 
@@ -1240,7 +1247,7 @@ class ValidationError extends Error {
     }
 
     if (schema.enum) {
-      const enumValues = /** @type {EXPECTED_ANY[]} */ (schema.enum)
+      const enumValues = /** @type {unknown[]} */ (schema.enum)
         .map((item) => {
           if (item === null && schema.undefinedAsNull) {
             return `${JSON.stringify(item)} | undefined`;
@@ -1881,7 +1888,7 @@ class ValidationError extends Error {
         const { i } = params;
 
         return `${instancePath} should not contain the item '${
-          /** @type {{ data: EXPECTED_ANY[] }} * */
+          /** @type {{ data: unknown[] }} * */
           (error).data[i]
         }' twice${getSchemaNonTypes(
           parentSchema,
@@ -1967,14 +1974,10 @@ class ValidationError extends Error {
       }
       case "enum": {
         const { parentSchema } = error;
+        const values =
+          parentSchema && /** @type {Schema} */ (parentSchema).enum;
 
-        if (
-          parentSchema &&
-          /** @type {Schema} */
-          (parentSchema).enum &&
-          /** @type {Schema} */
-          (parentSchema).enum.length === 1
-        ) {
+        if (values && values.length === 1) {
           return `${instancePath} should be ${this.getSchemaPartText(
             parentSchema,
             false,

@@ -1,3 +1,5 @@
+import assert from "assert";
+import { describe, it } from "node:test";
 import { validate } from "../src";
 import { comparators, withComparators } from "../src/util/formats";
 
@@ -17,7 +19,7 @@ function sign(result) {
 
 describe("formats", () => {
   describe("comparators", () => {
-    it.each([
+    for (const [format, a, b, expected] of [
       // The Unix epoch is a valid timestamp
       ["date-time", "1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z", 0],
       ["date-time", "1970-01-02T00:00:00Z", "1970-01-01T00:00:00Z", 1],
@@ -67,14 +69,17 @@ describe("formats", () => {
       ["iso-date-time", "1990-12-31T23:59:60", "1991-01-01T00:00:00", -1],
       // A long fraction of a second is compared in linear time
       ["time", `12:00:00.${"0".repeat(100000)}1Z`, "12:00:00Z", 1],
-    ])("%s should compare %s with %s", (format, a, b, expected) => {
-      expect(sign(comparators[format](a, b))).toBe(expected);
-      expect(sign(comparators[format](b, a))).toBe(
-        expected === 0 ? 0 : -expected,
-      );
-    });
+    ]) {
+      it(`${format} should compare ${a} with ${b}`, () => {
+        assert.strictEqual(sign(comparators[format](a, b)), expected);
+        assert.strictEqual(
+          sign(comparators[format](b, a)),
+          expected === 0 ? 0 : -expected,
+        );
+      });
+    }
 
-    it.each([
+    for (const [format, a, b] of [
       ["date-time", "2016-02-06T12:00:00Z", 0],
       ["date-time", "2016-02-06T12:00:00Z", 5],
       ["iso-date-time", "2016-02-06T12:00:00", 5],
@@ -105,27 +110,39 @@ describe("formats", () => {
       ["date-time", "2024-12-31T00:00:00Z", "1900-02-29T00:00:00Z"],
       ["date-time", "2024-12-31T00:00:00Z", "2024-12-00T00:00:00Z"],
       ["iso-time", "09:00:00", {}],
-    ])("%s should not compare %j with %j", (format, a, b) => {
-      expect(comparators[format](a, b)).toBeUndefined();
-      expect(comparators[format](b, a)).toBeUndefined();
-    });
+    ]) {
+      it(`${format} should not compare ${JSON.stringify(a)} with ${JSON.stringify(b)}`, () => {
+        assert.strictEqual(comparators[format](a, b), undefined);
+        assert.strictEqual(comparators[format](b, a), undefined);
+      });
+    }
 
     it("should keep the other formats and the validation of the formats", () => {
       const { fullFormats } = require("ajv-formats/dist/formats");
 
       const formats = withComparators(fullFormats);
 
-      expect(Object.keys(formats)).toEqual(Object.keys(fullFormats));
-      expect(formats.date).toBe(fullFormats.date);
-      expect(formats["date-time"].validate).toBe(
+      assert.deepStrictEqual(Object.keys(formats), Object.keys(fullFormats));
+      assert.strictEqual(formats.date, fullFormats.date);
+      assert.strictEqual(
+        formats["date-time"].validate,
         fullFormats["date-time"].validate,
       );
-      expect(formats["date-time"].compare).toBe(comparators["date-time"]);
+      assert.strictEqual(
+        formats["date-time"].compare,
+        comparators["date-time"],
+      );
     });
 
     it("should use the exact comparators in the runtime of a precompiled check", () => {
-      expect(runtime.formats["iso-time"].compare).toBe(comparators["iso-time"]);
-      expect(runtime.formats).toBe(runtime.formats);
+      assert.strictEqual(
+        runtime.formats["iso-time"].compare,
+        comparators["iso-time"],
+      );
+      // Created once
+      const { formats } = runtime;
+
+      assert.strictEqual(runtime.formats, formats);
     });
   });
 
@@ -220,29 +237,33 @@ describe("formats", () => {
       ["iso-date-time", { formatMaximum: 5 }, [["2016-02-06T12:00:00", true]]],
     ];
 
-    describe.each(cases)("%s with %j", (format, limits, values) => {
-      const schema = getSchema(format, limits);
+    for (const [format, limits, values] of cases) {
+      describe(`${format} with ${JSON.stringify(limits)}`, () => {
+        const schema = getSchema(format, limits);
 
-      it.each(values)("should validate %j as %s", async (value, valid) => {
-        let error;
+        for (const [value, valid] of values) {
+          it(`should validate ${JSON.stringify(value)} as ${valid}`, async () => {
+            let error;
 
-        try {
-          validate(schema, { value }, { name: "Test" });
-        } catch (err) {
-          error = err;
+            try {
+              validate(schema, { value }, { name: "Test" });
+            } catch (err) {
+              error = err;
+            }
+
+            if (valid) {
+              assert.strictEqual(error, undefined);
+            } else {
+              assert.notStrictEqual(error, undefined);
+              assert.strictEqual(error.name, "ValidationError");
+            }
+
+            const check = await getCheck(schema);
+
+            assert.strictEqual(check({ value }), valid);
+          });
         }
-
-        if (valid) {
-          expect(error).toBeUndefined();
-        } else {
-          expect(error).toBeDefined();
-          expect(error.name).toBe("ValidationError");
-        }
-
-        const check = await getCheck(schema);
-
-        expect(check({ value })).toBe(valid);
       });
-    });
+    }
   });
 });

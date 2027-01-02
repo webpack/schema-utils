@@ -63,7 +63,10 @@ function isModule(file) {
 
     if (typeof content !== "undefined") {
       try {
-        return parseJson(content).type === "module";
+        return (
+          /** @type {{ type?: string }} */ (parseJson(content)).type ===
+          "module"
+        );
       } catch (_err) {
         return false;
       }
@@ -146,7 +149,9 @@ async function cli(args, io) {
     let code;
 
     try {
-      const schema = parseJson(fs.readFileSync(schemaPath, "utf8"));
+      const schema = /** @type {import("ajv").AnySchemaObject} */ (
+        parseJson(fs.readFileSync(schemaPath, "utf8"))
+      );
       const schemaUrl = pathToFileURL(schemaPath);
 
       // A relative `$ref` to another file resolves against the schema itself, so does a relative

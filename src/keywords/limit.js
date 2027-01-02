@@ -119,8 +119,7 @@ function addLimitKeyword(ajv) {
         const getCxt = (name) =>
           new KeywordCxt(
             it,
-            // eslint-disable-next-line jsdoc/reject-any-type
-            /** @type {any} */
+            /** @type {import("ajv/dist/compile/rules").Rule} */
             (self.RULES.all[name]).definition,
             name,
           );

@@ -1,11 +1,13 @@
+// Jest runs the tests on the versions of Node.js without a usable `node:test` (see `test:legacy` in
+// package.json), newer ones use `node --test`. Jest is not a dev dependency, CI installs it where it
+// is needed (see .github/workflows/nodejs.yml).
+
 /** @type {import("jest").Config} */
-const config = {
-  // Jest 29 changed these defaults, they are set explicitly so the snapshots match the ones the
-  // older Jest CI installs for the older versions of Node.js writes
-  snapshotFormat: {
-    escapeString: false,
-    printBasicPrototype: false,
+module.exports = {
+  testEnvironment: "node",
+  testTimeout: 60000,
+  collectCoverageFrom: ["<rootDir>/src/**/*.js"],
+  moduleNameMapper: {
+    "^node:test$": "<rootDir>/test/helpers/jest-node-test.js",
   },
 };
-
-module.exports = config;

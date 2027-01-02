@@ -6,8 +6,19 @@ export default defineConfig([
   globalIgnores(["CHANGELOG.md"]),
   {
     extends: [configs["node-recommended-dirty"]],
+  },
+  {
+    // Use `unknown` or an exact type instead of `any`
+    files: ["**/*.{js,mjs}"],
     rules: {
-      "n/prefer-node-protocol": "off",
+      "jsdoc/reject-any-type": "error",
+    },
+  },
+  {
+    // Jest runs the tests on the versions of Node.js that lack `node:test`
+    files: ["test/**/*.js"],
+    rules: {
+      "n/no-unsupported-features/node-builtins": "off",
     },
   },
   {

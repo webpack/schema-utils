@@ -1,3 +1,5 @@
+import assert from "assert";
+import { describe, it } from "node:test";
 import webpackSchema from "webpack/schemas/WebpackOptions.json";
 
 import { validate } from "../src";
@@ -5,17 +7,12 @@ import { validate } from "../src";
 import schema from "./fixtures/schema.json";
 import { copy, getCheck } from "./helpers/precompiled";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
-/* eslint-disable jest/no-standalone-expect */
-
 describe("validation", () => {
   /**
    * @param {string} name name
-   * @param {Record<string, EXPECTED_ANY>} config config
+   * @param {Record<string, unknown>} config config
    * @param {({ name: string })=} options options
-   * @param {Record<string, EXPECTED_ANY>} testSchema test schema
+   * @param {Record<string, unknown>} testSchema test schema
    */
   function createSuccessTestCase(
     name,
@@ -36,7 +33,7 @@ describe("validation", () => {
         error = err;
       }
 
-      expect(error).toBeUndefined();
+      assert.strictEqual(error, undefined);
     });
 
     it(`should pass the precompiled check for ${name}`, async () => {
@@ -44,48 +41,45 @@ describe("validation", () => {
       const checked = copy(config);
       const validated = copy(config);
 
-      expect(check(checked)).toBe(true);
+      assert.strictEqual(check(checked), true);
 
       validate(testSchema, validated, options.name);
 
       // `undefinedAsNull` sets the value the same way in both
-      expect(checked).toEqual(validated);
+      assert.deepStrictEqual(checked, validated);
     });
   }
 
   /**
    * @param {string} name name
-   * @param {Record<string, EXPECTED_ANY>} config config
-   * @param {(message: string) => void} fn fn
+   * @param {Record<string, unknown>} config config
+   * @param {(message: string, t: import("node:test").TestContext) => void} fn fn
    * @param {{ baseDataPath?: string }} configuration configuration
    */
   function createFailedTestCase(name, config, fn, configuration = {}) {
-    it(`should fail validation for ${name}`, () => {
-      try {
-        validate(schema, config, configuration);
-      } catch (error) {
-        if (error.name !== "ValidationError") {
-          throw error;
-        }
+    it(`should fail validation for ${name}`, (t) => {
+      t.assert.throws(
+        () => validate(schema, config, configuration),
+        (error) => {
+          t.assert.strictEqual(error.name, "ValidationError");
+          t.assert.match(
+            error.message,
+            new RegExp(
+              `^Invalid ${configuration.baseDataPath || "configuration"} object`,
+            ),
+          );
 
-        expect(error.message).toMatch(
-          new RegExp(
-            `^Invalid ${configuration.baseDataPath || "configuration"} object`,
-          ),
-        );
+          fn(error.message, t);
 
-        fn(error.message);
-
-        return;
-      }
-
-      throw new Error("Validation didn't fail");
+          return true;
+        },
+      );
     });
 
     it(`should fail the precompiled check for ${name}`, async () => {
       const check = await getCheck(schema);
 
-      expect(check(copy(config))).toBe(false);
+      assert.strictEqual(check(copy(config)), false);
     });
   }
 
@@ -441,7 +435,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Webpack",
     },
@@ -452,7 +446,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "CSS Loader",
     },
@@ -463,7 +457,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Terser Plugin",
     },
@@ -475,7 +469,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Webpack",
       baseDataPath: "configuration",
@@ -487,7 +481,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "MyPlugin",
       baseDataPath: "options",
@@ -500,7 +494,7 @@ describe("validation", () => {
     {
       debug: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Webpack",
       baseDataPath: "configuration",
@@ -533,7 +527,7 @@ describe("validation", () => {
     {
       minify: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Webpack",
       baseDataPath: "configuration",
@@ -573,7 +567,7 @@ describe("validation", () => {
         filename: "/bar",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
     {
       name: "Webpack",
       baseDataPath: "configuration",
@@ -597,12 +591,12 @@ describe("validation", () => {
     },
   );
 
-  createFailedTestCase("undefined configuration", undefined, (msg) =>
-    expect(msg).toMatchSnapshot(),
+  createFailedTestCase("undefined configuration", undefined, (msg, t) =>
+    t.assert.snapshot(msg),
   );
 
-  createFailedTestCase("null configuration", null, (msg) =>
-    expect(msg).toMatchSnapshot(),
+  createFailedTestCase("null configuration", null, (msg, t) =>
+    t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -610,7 +604,7 @@ describe("validation", () => {
     {
       entry: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -620,7 +614,7 @@ describe("validation", () => {
         bundle: [],
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -631,7 +625,7 @@ describe("validation", () => {
         wrappedContextRegExp: 1337,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -640,7 +634,7 @@ describe("validation", () => {
       entry: "a",
       parallelism: 0,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -648,7 +642,7 @@ describe("validation", () => {
     {
       entry: ["abc", "def", "abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -659,7 +653,7 @@ describe("validation", () => {
         filename: /a/,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -675,7 +669,7 @@ describe("validation", () => {
         },
       },
     ],
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -697,7 +691,7 @@ describe("validation", () => {
         ],
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -706,7 +700,7 @@ describe("validation", () => {
       entry: "a",
       postcss: () => {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -715,7 +709,7 @@ describe("validation", () => {
       entry: "a",
       devtool: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   // Require for integration with webpack
@@ -728,7 +722,7 @@ describe("validation", () => {
         filename: "bar",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -739,7 +733,7 @@ describe("validation", () => {
         filename: "/bar",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -751,7 +745,7 @@ describe("validation", () => {
       },
       context: "baz",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -762,12 +756,12 @@ describe("validation", () => {
         foobar: true,
       },
     },
-    (msg) => {
-      expect(
+    (msg, t) => {
+      t.assert.snapshot(
         msg
           .replace(/object \{ .* \}/g, "object {...}")
           .replace(/"none" \| .+/g, '"none" | ...'),
-      ).toMatchSnapshot();
+      );
     },
   );
 
@@ -777,7 +771,7 @@ describe("validation", () => {
       entry: "foo.js",
       plugins: [false],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -786,7 +780,7 @@ describe("validation", () => {
       entry: "foo.js",
       plugins: [[]],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -795,7 +789,7 @@ describe("validation", () => {
       entry: "foo.js",
       plugins: ["abc123"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -804,7 +798,7 @@ describe("validation", () => {
       entry: "foo.js",
       plugins: [12],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -813,7 +807,7 @@ describe("validation", () => {
       entry: "foo.js",
       plugins: [{}],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -821,7 +815,7 @@ describe("validation", () => {
     {
       mode: "protuction",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -829,7 +823,7 @@ describe("validation", () => {
     {
       minLengthTwo: "1",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -837,7 +831,7 @@ describe("validation", () => {
     {
       entry: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -845,7 +839,7 @@ describe("validation", () => {
     {
       integerType: "type",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -853,7 +847,7 @@ describe("validation", () => {
     {
       nullType: "type",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -861,7 +855,7 @@ describe("validation", () => {
     {
       bail: "true",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -869,7 +863,7 @@ describe("validation", () => {
     {
       devServer: [],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -877,7 +871,7 @@ describe("validation", () => {
     {
       dependencies: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -885,7 +879,7 @@ describe("validation", () => {
     {
       parallelism: "1",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -893,7 +887,7 @@ describe("validation", () => {
     {
       allOfRef: { alias: 123 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -901,7 +895,7 @@ describe("validation", () => {
     {
       allOfRef: { aliasFields: 123 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -909,7 +903,7 @@ describe("validation", () => {
     {
       allOfRef: { unsafeCache: [] },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -917,7 +911,7 @@ describe("validation", () => {
     {
       watchOptions: { poll: "1" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -925,7 +919,7 @@ describe("validation", () => {
     {
       customObject: { anyOfKeyword: "1" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -933,7 +927,7 @@ describe("validation", () => {
     {
       customObject: { maxLength: "11111" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -941,7 +935,7 @@ describe("validation", () => {
     {
       customObject: { maxItems: ["1", "2", "3", "4"] },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -951,7 +945,7 @@ describe("validation", () => {
         maxProperties: { one: "one", two: "two", three: "three", four: "four" },
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -959,7 +953,7 @@ describe("validation", () => {
     {
       customObject: { minimumKeyword: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -967,7 +961,7 @@ describe("validation", () => {
     {
       customObject: { maximumKeyword: 11111 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -975,7 +969,7 @@ describe("validation", () => {
     {
       customObject: { multipleOfKeyword: 11111 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -983,7 +977,7 @@ describe("validation", () => {
     {
       customObject: { patternKeyword: "def" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -991,7 +985,7 @@ describe("validation", () => {
     {
       customObject: { formatKeyword: "def" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -999,7 +993,7 @@ describe("validation", () => {
     {
       customObject: { containsKeyword: ["def"] },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1007,7 +1001,7 @@ describe("validation", () => {
     {
       multipleContains2: [/test/],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1015,7 +1009,7 @@ describe("validation", () => {
     {
       entry: { foo: () => [] },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1027,7 +1021,7 @@ describe("validation", () => {
         },
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1037,7 +1031,7 @@ describe("validation", () => {
         runtimeChunk: (name) => name,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1045,7 +1039,7 @@ describe("validation", () => {
     {
       objectType: { objectProperty: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1053,7 +1047,7 @@ describe("validation", () => {
     {
       anyOfKeyword: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1061,7 +1055,7 @@ describe("validation", () => {
     {
       nestedArrayWithoutItems: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1069,7 +1063,7 @@ describe("validation", () => {
     {
       nestedObjectWithoutItems: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1077,7 +1071,7 @@ describe("validation", () => {
     {
       arrayType2: ["1", 2, true, /test/],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1085,7 +1079,7 @@ describe("validation", () => {
     {
       multipleTypes: /test/,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1093,7 +1087,7 @@ describe("validation", () => {
     {
       zeroMaxItems: [1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1101,7 +1095,7 @@ describe("validation", () => {
     {
       multipleContains: [/test/],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1109,7 +1103,7 @@ describe("validation", () => {
     {
       exclusiveMinimumKeyword: 4.5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1117,7 +1111,7 @@ describe("validation", () => {
     {
       exclusiveMaximumKeyword: 5.5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1125,7 +1119,7 @@ describe("validation", () => {
     {
       uniqueItemsKeyword: [1, 2, 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1133,7 +1127,7 @@ describe("validation", () => {
     {
       minPropertiesKeyword: { foo: "bar" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1141,7 +1135,7 @@ describe("validation", () => {
     {
       maxPropertiesKeyword: { foo: "bar", bar: "foo", foobaz: "foobaz" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1149,7 +1143,7 @@ describe("validation", () => {
     {
       requiredKeyword: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1157,7 +1151,7 @@ describe("validation", () => {
     {
       requiredKeyword: { b: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1165,7 +1159,7 @@ describe("validation", () => {
     {
       requiredKeywordWithAdditionalProperties: { b: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1173,7 +1167,7 @@ describe("validation", () => {
     {
       enumKeyword: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1181,7 +1175,7 @@ describe("validation", () => {
     {
       formatMinimumKeyword: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1189,7 +1183,7 @@ describe("validation", () => {
     {
       formatMaximumKeyword: "2016-02-07",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1197,7 +1191,7 @@ describe("validation", () => {
     {
       formatExclusiveMinimumKeyword: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1205,7 +1199,7 @@ describe("validation", () => {
     {
       formatExclusiveMinimumKeyword: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1213,7 +1207,7 @@ describe("validation", () => {
     {
       formatExclusiveMinimumKeyword: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1221,7 +1215,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1229,7 +1223,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1237,7 +1231,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword: "2016-02-07",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1245,7 +1239,7 @@ describe("validation", () => {
     {
       formatExclusiveMinimumKeyword1: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1253,7 +1247,7 @@ describe("validation", () => {
     {
       formatExclusiveMinimumKeyword1: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1261,7 +1255,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword1: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1269,7 +1263,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword1: "2016-02-07",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1277,7 +1271,7 @@ describe("validation", () => {
     {
       formatMinMaxExclusiveMinKeyword: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1285,7 +1279,7 @@ describe("validation", () => {
     {
       formatMinMaxExclusiveMaxKeyword: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1293,7 +1287,7 @@ describe("validation", () => {
     {
       minItemsKeyword: ["1"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1301,7 +1295,7 @@ describe("validation", () => {
     {
       maxItemsKeyword: ["1", "2", "3", "4"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1309,7 +1303,7 @@ describe("validation", () => {
     {
       itemsKeyword: ["1"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1317,7 +1311,7 @@ describe("validation", () => {
     {
       itemsKeyword2: [true],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1325,7 +1319,7 @@ describe("validation", () => {
     {
       additionalItemsKeyword: [1, "abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1333,7 +1327,7 @@ describe("validation", () => {
     {
       additionalItemsKeyword2: ["abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1341,7 +1335,7 @@ describe("validation", () => {
     {
       additionalItemsKeyword3: ["abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1349,7 +1343,7 @@ describe("validation", () => {
     {
       additionalItemsKeyword4: [1, 1, "foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1357,7 +1351,7 @@ describe("validation", () => {
     {
       propertiesKeyword: { foo: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1365,7 +1359,7 @@ describe("validation", () => {
     {
       patternPropertiesKeyword: { foo: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1373,7 +1367,7 @@ describe("validation", () => {
     {
       patternPropertiesKeyword2: { b: "t" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1381,7 +1375,7 @@ describe("validation", () => {
     {
       arrayWithOnlyNumber: ["foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1389,7 +1383,7 @@ describe("validation", () => {
     {
       onlyRequired: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1397,7 +1391,7 @@ describe("validation", () => {
     {
       dependenciesKeyword: { foo: 1, bar: 2 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1405,7 +1399,7 @@ describe("validation", () => {
     {
       dependenciesKeyword2: { foo: 1, bar: "2" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1413,7 +1407,7 @@ describe("validation", () => {
     {
       patternRequiredKeyword: { bar: 2 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1421,7 +1415,7 @@ describe("validation", () => {
     {
       patternRequiredKeyword2: { foo: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1429,7 +1423,7 @@ describe("validation", () => {
     {
       onlyProperties: { foo: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1437,7 +1431,7 @@ describe("validation", () => {
     {
       onlyProperties2: { foo: "a", bar: 2, break: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1445,7 +1439,7 @@ describe("validation", () => {
     {
       onlyItems: [1, "abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1453,7 +1447,7 @@ describe("validation", () => {
     {
       onlyItems2: ["abc", 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1461,7 +1455,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword: { a: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1469,7 +1463,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword: { foo: 1, baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1477,7 +1471,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword: { foo: "1", baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1485,7 +1479,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword2: { a: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1493,7 +1487,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword2: { foo: 1, baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1501,7 +1495,7 @@ describe("validation", () => {
     {
       additionalPropertiesKeyword2: { foo: 1, bar: "3" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1509,7 +1503,7 @@ describe("validation", () => {
     {
       propertyNamesKeyword: { foo: "any value" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1517,7 +1511,7 @@ describe("validation", () => {
     {
       constKeyword: "bar",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1525,7 +1519,7 @@ describe("validation", () => {
     {
       constKeyword2: "baz",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1533,7 +1527,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword: { power: 10000 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1541,7 +1535,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword: { power: 10000, confidence: true },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1549,7 +1543,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword: { power: 1000 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1557,7 +1551,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword2: 11,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1565,7 +1559,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword2: 2000,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1573,7 +1567,7 @@ describe("validation", () => {
     {
       ifThenElseKeyword2: 0,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1581,7 +1575,7 @@ describe("validation", () => {
     {
       stringKeyword: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1589,7 +1583,7 @@ describe("validation", () => {
     {
       stringKeyword: "abc",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1597,7 +1591,7 @@ describe("validation", () => {
     {
       stringKeywordWithLink: "abc",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1605,7 +1599,7 @@ describe("validation", () => {
     {
       arrayKeyword: "abc",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1613,7 +1607,7 @@ describe("validation", () => {
     {
       arrayKeyword: ["abc"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1621,7 +1615,7 @@ describe("validation", () => {
     {
       arrayKeyword: [1, "string", 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1629,7 +1623,7 @@ describe("validation", () => {
     {
       arrayKeyword: [1, "string", "1", "other", "foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1637,7 +1631,7 @@ describe("validation", () => {
     {
       arrayKeyword2: [1, "1", 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1645,7 +1639,7 @@ describe("validation", () => {
     {
       arrayKeyword2: [1, 2, true, false],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1653,7 +1647,7 @@ describe("validation", () => {
     {
       arrayKeyword3: ["1", "2", "3"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1661,7 +1655,7 @@ describe("validation", () => {
     {
       arrayKeyword3: [1, "1", 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1669,7 +1663,7 @@ describe("validation", () => {
     {
       arrayKeyword3: [1, 2, true, false],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1677,7 +1671,7 @@ describe("validation", () => {
     {
       arrayKeyword4: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1685,7 +1679,7 @@ describe("validation", () => {
     {
       arrayKeyword5: [1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1693,7 +1687,7 @@ describe("validation", () => {
     {
       arrayKeyword6: [1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1701,7 +1695,7 @@ describe("validation", () => {
     {
       arrayKeyword6: ["true", "1"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1709,7 +1703,7 @@ describe("validation", () => {
     {
       arrayKeyword6: [true, "1"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1717,7 +1711,7 @@ describe("validation", () => {
     {
       arrayKeyword7: ["test", 1, /test/],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1725,7 +1719,7 @@ describe("validation", () => {
     {
       arrayKeyword8: ["test", 1, "test", true],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1733,7 +1727,7 @@ describe("validation", () => {
     {
       arrayKeyword8: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1741,7 +1735,7 @@ describe("validation", () => {
     {
       arrayKeyword9: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1749,7 +1743,7 @@ describe("validation", () => {
     {
       arrayKeyword10: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1757,7 +1751,7 @@ describe("validation", () => {
     {
       arrayKeyword11: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1765,7 +1759,7 @@ describe("validation", () => {
     {
       arrayKeyword12: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1773,7 +1767,7 @@ describe("validation", () => {
     {
       arrayKeyword13: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1781,7 +1775,7 @@ describe("validation", () => {
     {
       arrayKeyword14: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1789,7 +1783,7 @@ describe("validation", () => {
     {
       arrayKeyword15: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1797,7 +1791,7 @@ describe("validation", () => {
     {
       arrayKeyword16: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1805,7 +1799,7 @@ describe("validation", () => {
     {
       arrayKeyword17: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1813,7 +1807,7 @@ describe("validation", () => {
     {
       arrayKeyword17: [1, /test/, () => {}],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1821,7 +1815,7 @@ describe("validation", () => {
     {
       arrayKeyword18: [1, 2, 3],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1829,7 +1823,7 @@ describe("validation", () => {
     {
       arrayKeyword19: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1837,21 +1831,23 @@ describe("validation", () => {
     {
       recursion: { person: { name: "Foo", children: {} } },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
     "extending",
     {
       extending: {
+        // eslint-disable-next-line camelcase
         shipping_address: {
+          // eslint-disable-next-line camelcase
           street_address: "1600 Pennsylvania Avenue NW",
           city: "Washington",
           state: "DC",
         },
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1859,7 +1855,7 @@ describe("validation", () => {
     {
       module: { rules: [{ compiler: true }] },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1867,7 +1863,7 @@ describe("validation", () => {
     {
       longString: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1875,7 +1871,7 @@ describe("validation", () => {
     {
       integerEqualsTo5: 6,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1883,7 +1879,7 @@ describe("validation", () => {
     {
       integerWithMinimum: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1891,7 +1887,7 @@ describe("validation", () => {
     {
       integerWithMinimum: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1899,7 +1895,7 @@ describe("validation", () => {
     {
       integerWithExclusiveMinimum: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1907,7 +1903,7 @@ describe("validation", () => {
     {
       integerWithExclusiveMinimum: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1915,7 +1911,7 @@ describe("validation", () => {
     {
       integerWithExclusiveMaximum: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1923,7 +1919,7 @@ describe("validation", () => {
     {
       integerWithExclusiveMaximum: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1931,7 +1927,7 @@ describe("validation", () => {
     {
       numberWithMinimum: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1939,7 +1935,7 @@ describe("validation", () => {
     {
       multipleOfProp: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1947,7 +1943,7 @@ describe("validation", () => {
     {
       stringWithMinAndMaxLength: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1955,7 +1951,7 @@ describe("validation", () => {
     {
       stringWithMinAndMaxLength: "def",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1963,7 +1959,7 @@ describe("validation", () => {
     {
       strictFormat: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1971,7 +1967,7 @@ describe("validation", () => {
     {
       strictFormat: "2016-02-07",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1979,7 +1975,7 @@ describe("validation", () => {
     {
       strictFormat2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1987,7 +1983,7 @@ describe("validation", () => {
     {
       strictFormat2: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -1995,7 +1991,7 @@ describe("validation", () => {
     {
       uniqueItemsProp: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2003,7 +1999,7 @@ describe("validation", () => {
     {
       uniqueItemsProp: [1, 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2011,7 +2007,7 @@ describe("validation", () => {
     {
       maxPropertiesAndMinProperties: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2019,7 +2015,7 @@ describe("validation", () => {
     {
       maxPropertiesAndMinProperties: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2027,7 +2023,7 @@ describe("validation", () => {
     {
       maxPropertiesAndMinProperties: { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2035,7 +2031,7 @@ describe("validation", () => {
     {
       objectTest: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2043,7 +2039,7 @@ describe("validation", () => {
     {
       objectTest2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2051,7 +2047,7 @@ describe("validation", () => {
     {
       objectTest3: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2059,7 +2055,7 @@ describe("validation", () => {
     {
       objectTest4: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2067,7 +2063,7 @@ describe("validation", () => {
     {
       objectTest4: { foo: "test", b: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2079,7 +2075,7 @@ describe("validation", () => {
         "foo@bar.com": 1,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2087,7 +2083,7 @@ describe("validation", () => {
     {
       objectTest5: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2095,7 +2091,7 @@ describe("validation", () => {
     {
       objectTest6: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2103,7 +2099,7 @@ describe("validation", () => {
     {
       objectTest7: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2111,7 +2107,7 @@ describe("validation", () => {
     {
       objectTest8: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2119,7 +2115,7 @@ describe("validation", () => {
     {
       objectTest7: { baz: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2127,7 +2123,7 @@ describe("validation", () => {
     {
       objectTest9: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2135,7 +2131,7 @@ describe("validation", () => {
     {
       objectTest9: { foo: "test", baz: "test", bar: 1 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2143,7 +2139,7 @@ describe("validation", () => {
     {
       stringWithEmptyPattern: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2151,7 +2147,7 @@ describe("validation", () => {
     {
       likeArray: ["test"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2159,7 +2155,7 @@ describe("validation", () => {
     {
       arrayWithEmptyItemsAndEmptyAdditionalItemsAndEmptyContains: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2167,7 +2163,7 @@ describe("validation", () => {
     {
       additionalItemsFalse: [1, 1, "foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2175,7 +2171,7 @@ describe("validation", () => {
     {
       requiredWithoutType: { b: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2183,7 +2179,7 @@ describe("validation", () => {
     {
       dependenciesWithoutType: { foo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2191,7 +2187,7 @@ describe("validation", () => {
     {
       propertyNamesWithoutType: { foo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2199,7 +2195,7 @@ describe("validation", () => {
     {
       patternRequiredWithoutType: { boo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2207,7 +2203,7 @@ describe("validation", () => {
     {
       additionalPropertiesWithoutType: { boo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2215,7 +2211,7 @@ describe("validation", () => {
     {
       maxPropertiesWithoutType: { boo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2223,7 +2219,7 @@ describe("validation", () => {
     {
       justAnObject: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2231,7 +2227,7 @@ describe("validation", () => {
     {
       arrayWithAbsolutePath: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2239,7 +2235,7 @@ describe("validation", () => {
     {
       allOfKeyword: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2247,7 +2243,7 @@ describe("validation", () => {
     {
       allOfKeyword: 4.5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2255,7 +2251,7 @@ describe("validation", () => {
     {
       allOfKeyword: 5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2263,7 +2259,7 @@ describe("validation", () => {
     {
       oneOfnumberAndDescriptionAndArray: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2271,7 +2267,7 @@ describe("validation", () => {
     {
       numberAndDescription: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2279,7 +2275,7 @@ describe("validation", () => {
     {
       constWithDescription: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2287,7 +2283,7 @@ describe("validation", () => {
     {
       itemsTrue: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2295,7 +2291,7 @@ describe("validation", () => {
     {
       emptyConst: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2303,7 +2299,7 @@ describe("validation", () => {
     {
       oneConst: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2311,7 +2307,7 @@ describe("validation", () => {
     {
       constWithEmptyString: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2319,7 +2315,7 @@ describe("validation", () => {
     {
       refAndAnyOf: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2327,7 +2323,7 @@ describe("validation", () => {
     {
       additionalPropertiesInsideOneOf: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2335,7 +2331,7 @@ describe("validation", () => {
     {
       additionalPropertiesInsideOneOf: { foo: 100, bar: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2343,7 +2339,7 @@ describe("validation", () => {
     {
       additionalPropertiesInsideOneOf2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2351,7 +2347,7 @@ describe("validation", () => {
     {
       singleContainsItems: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2359,7 +2355,7 @@ describe("validation", () => {
     {
       objectWithPropertyDependency: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2367,7 +2363,7 @@ describe("validation", () => {
     {
       objectWithPropertyDependency2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2375,7 +2371,7 @@ describe("validation", () => {
     {
       objectWithPropertyDependency3: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2383,7 +2379,7 @@ describe("validation", () => {
     {
       objectWithPropertyDependency4: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2391,7 +2387,7 @@ describe("validation", () => {
     {
       oneOfWithIf: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2399,7 +2395,7 @@ describe("validation", () => {
     {
       constWithArrayNotation: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2407,7 +2403,7 @@ describe("validation", () => {
     {
       constWithObjectNotation: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2415,7 +2411,7 @@ describe("validation", () => {
     {
       additionalItemsWithoutType: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2423,7 +2419,7 @@ describe("validation", () => {
     {
       additionalItemsWithoutType2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2431,7 +2427,7 @@ describe("validation", () => {
     {
       additionalItemsWithoutType3: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2439,7 +2435,7 @@ describe("validation", () => {
     {
       containsAndAdditionalItems: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2447,7 +2443,7 @@ describe("validation", () => {
     {
       containsAndAdditionalItems: [/test/, "string"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2455,7 +2451,7 @@ describe("validation", () => {
     {
       containsInsideItem: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2463,7 +2459,7 @@ describe("validation", () => {
     {
       containsInsideItem: [["test"], "1", /test/],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2471,7 +2467,7 @@ describe("validation", () => {
     {
       emptyObject: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2479,7 +2475,7 @@ describe("validation", () => {
     {
       emptyObject: { a: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2487,7 +2483,7 @@ describe("validation", () => {
     {
       nonEmptyObject: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2495,12 +2491,11 @@ describe("validation", () => {
     {
       nonEmptyObject2: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
     "holey array",
-
     [
       {
         mode: "production",
@@ -2510,7 +2505,7 @@ describe("validation", () => {
         mode: "development",
       },
     ],
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2524,7 +2519,7 @@ describe("validation", () => {
         },
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2532,7 +2527,7 @@ describe("validation", () => {
     {
       notEnum: 2,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2540,7 +2535,7 @@ describe("validation", () => {
     {
       notConst: "foo",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2548,7 +2543,7 @@ describe("validation", () => {
     {
       notNumber: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2556,7 +2551,7 @@ describe("validation", () => {
     {
       notNumber: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2564,7 +2559,7 @@ describe("validation", () => {
     {
       notString: "test",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2572,7 +2567,7 @@ describe("validation", () => {
     {
       notBoolean: true,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2580,7 +2575,7 @@ describe("validation", () => {
     {
       notArray: [1, 2, 3],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2588,7 +2583,7 @@ describe("validation", () => {
     {
       notObject: { foo: "test" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2596,7 +2591,7 @@ describe("validation", () => {
     {
       notNull: null,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2604,7 +2599,7 @@ describe("validation", () => {
     {
       notNotNull: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2612,7 +2607,7 @@ describe("validation", () => {
     {
       NotNotNotNull: null,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2620,7 +2615,7 @@ describe("validation", () => {
     {
       notMultipleTypes: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2628,7 +2623,7 @@ describe("validation", () => {
     {
       notMaxItemsArray: [1, 2],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2636,7 +2631,7 @@ describe("validation", () => {
     {
       noTypeLikeNumberMinimum: 4,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2644,7 +2639,7 @@ describe("validation", () => {
     {
       noTypeLikeNumberMaximum: 6,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2652,7 +2647,7 @@ describe("validation", () => {
     {
       noTypeLikeNumberExclusiveMinimum: 4,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2660,7 +2655,7 @@ describe("validation", () => {
     {
       noTypeLikeNumberExclusiveMaximum: 6,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2668,7 +2663,7 @@ describe("validation", () => {
     {
       minimumWithTypeNumber: 4,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2676,7 +2671,7 @@ describe("validation", () => {
     {
       maximumWithTypeNumber: 6,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2684,7 +2679,7 @@ describe("validation", () => {
     {
       exclusiveMinimumWithTypeNumber: 4,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2692,7 +2687,7 @@ describe("validation", () => {
     {
       exclusiveMaximumWithTypeNumber: 6,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2700,7 +2695,7 @@ describe("validation", () => {
     {
       noTypeLikeNumberMultipleOf: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2708,7 +2703,7 @@ describe("validation", () => {
     {
       multipleOfWithNumberType: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2716,7 +2711,7 @@ describe("validation", () => {
     {
       noTypeLikeStringMinLength: "a",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2724,7 +2719,7 @@ describe("validation", () => {
     {
       noTypeLikeStringMaxLength: "aaa",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2732,7 +2727,7 @@ describe("validation", () => {
     {
       stringWithMinLength: "a",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2740,7 +2735,7 @@ describe("validation", () => {
     {
       stringWithMaxLength: "aaa",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2748,7 +2743,7 @@ describe("validation", () => {
     {
       noTypeLikeStringPattern: "def",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2756,7 +2751,7 @@ describe("validation", () => {
     {
       patternWithStringType: "def",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2764,7 +2759,7 @@ describe("validation", () => {
     {
       noTypeLikeStringFormat: "abc",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2772,7 +2767,7 @@ describe("validation", () => {
     {
       stringWithFormat: "abc",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2780,7 +2775,7 @@ describe("validation", () => {
     {
       noTypeLikeStringFormatMaximum: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2788,7 +2783,7 @@ describe("validation", () => {
     {
       stringWithFormatMaximum: "2016-02-06",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2796,7 +2791,7 @@ describe("validation", () => {
     {
       multipleInstanceof: "test",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2804,7 +2799,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectPatternRequired: { bar: 2 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2812,7 +2807,7 @@ describe("validation", () => {
     {
       objectWithPatternRequired: { bar: 2 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2820,7 +2815,7 @@ describe("validation", () => {
     {
       noTypeLikeStringMinLength1: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2828,7 +2823,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayMinItems1: [],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2836,7 +2831,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayMinItems: [],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2844,7 +2839,7 @@ describe("validation", () => {
     {
       arrayWithMinItems: [],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2852,7 +2847,7 @@ describe("validation", () => {
     {
       noTypeMinProperties: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2860,7 +2855,7 @@ describe("validation", () => {
     {
       noTypeMinProperties1: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2868,7 +2863,7 @@ describe("validation", () => {
     {
       objectMinProperties: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2876,7 +2871,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayMaxItems: [1, 2, 3, 4],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2884,7 +2879,7 @@ describe("validation", () => {
     {
       arrayMaxItems: [1, 2, 3, 4],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2892,7 +2887,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectMaxProperties: { a: 1, b: 2, c: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2900,7 +2895,7 @@ describe("validation", () => {
     {
       objectMaxProperties: { a: 1, b: 2, c: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2908,7 +2903,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayUniqueItems: [1, 2, 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2916,7 +2911,7 @@ describe("validation", () => {
     {
       arrayWithUniqueItems: [1, 2, 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2924,7 +2919,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayAdditionalItems: [1, 1, "foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2932,7 +2927,7 @@ describe("validation", () => {
     {
       arrayWithAdditionalItems: [1, 1, "foo"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2940,7 +2935,7 @@ describe("validation", () => {
     {
       noTypeLikeArrayContains: ["foo", "bar"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2948,7 +2943,7 @@ describe("validation", () => {
     {
       arrayWithContains: ["foo", "bar"],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2956,7 +2951,7 @@ describe("validation", () => {
     {
       anyOfNoTypeInItem: 4.5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2964,7 +2959,7 @@ describe("validation", () => {
     {
       oneOfNoTypeInItem: 4.5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2972,7 +2967,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectPropertyNames: { foo: "any value" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2980,7 +2975,7 @@ describe("validation", () => {
     {
       objectPropertyNames: { foo: "any value" },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2988,7 +2983,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectDependencies: { foo: 1, baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -2996,7 +2991,7 @@ describe("validation", () => {
     {
       objectWithDependencies: { foo: 1, baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3004,7 +2999,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectAdditionalProperties: { foo: 1, baz: 3 },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3012,7 +3007,7 @@ describe("validation", () => {
     {
       noTypeLikeObjectRequired: {},
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3023,7 +3018,7 @@ describe("validation", () => {
         larger: 4,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3034,7 +3029,7 @@ describe("validation", () => {
         max: "2016-02-07",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3045,7 +3040,7 @@ describe("validation", () => {
         max: null,
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3056,7 +3051,7 @@ describe("validation", () => {
         value: "2016-02-07",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3064,7 +3059,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximumKeyword2: "2016-02-07",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3075,7 +3070,7 @@ describe("validation", () => {
         email: "joe.bloggs@example.com",
       },
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3083,7 +3078,7 @@ describe("validation", () => {
     {
       enumNested: "string",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3091,7 +3086,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "bar",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3099,7 +3094,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "bar\\\\baz",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3107,7 +3102,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "bar/baz",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3115,7 +3110,7 @@ describe("validation", () => {
     {
       testAbsolutePath: ".",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3123,7 +3118,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "..",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3131,7 +3126,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "file:directory/deep/tree",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3139,7 +3134,7 @@ describe("validation", () => {
     {
       testAbsolutePath: "file:C:/directory/deep/tree",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3147,7 +3142,7 @@ describe("validation", () => {
     {
       notEmptyString: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3155,7 +3150,7 @@ describe("validation", () => {
     {
       notEmptyString2: "",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3163,7 +3158,7 @@ describe("validation", () => {
     {
       emptyString: "1",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3171,7 +3166,7 @@ describe("validation", () => {
     {
       emptyString2: "1",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3179,7 +3174,7 @@ describe("validation", () => {
     {
       integerWithNotMinMax: 10,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3187,7 +3182,7 @@ describe("validation", () => {
     {
       integerNotWithMinimum: 5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3195,7 +3190,7 @@ describe("validation", () => {
     {
       integerZero: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3203,7 +3198,7 @@ describe("validation", () => {
     {
       integerNotZero: 0,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3211,7 +3206,7 @@ describe("validation", () => {
     {
       notMultipleOf: 5,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createSuccessTestCase(
@@ -3223,12 +3218,11 @@ describe("validation", () => {
 
   // A rule condition that is a string has to be an absolute path, and saying so once beats
   // listing every branch of the condition schema that the value also failed
-  it.each([
+  for (const [_name, exclude, expectedPath] of [
     ["a string", "node_modules", "configuration.module.rules[0].exclude"],
     ["an array", ["node_modules"], "configuration.module.rules[0].exclude[0]"],
-  ])(
-    "should report a relative rule condition given as %s without listing every branch",
-    (_name, exclude, expectedPath) => {
+  ]) {
+    it(`should report a relative rule condition given as ${_name} without listing every branch`, () => {
       let message;
 
       try {
@@ -3249,11 +3243,12 @@ describe("validation", () => {
         message = error.message;
       }
 
-      expect(message.split("\n").slice(1).join("\n")).toBe(
+      assert.strictEqual(
+        message.split("\n").slice(1).join("\n"),
         ` - ${expectedPath}: The provided value "node_modules" is not an absolute path!`,
       );
-    },
-  );
+    });
+  }
 
   // The type of a string an `absolutePath` keyword applies to says which strings are accepted,
   // a bare `string` reads as though any would do
@@ -3261,8 +3256,8 @@ describe("validation", () => {
     "absolutePath in a list of alternatives",
     { testAbsolutePath: 1 },
     (msg) => {
-      expect(msg).toContain("should be an absolute path string.");
-      expect(msg).not.toContain("should be a string.");
+      assert.ok(msg.includes("should be an absolute path string."), msg);
+      assert.ok(!msg.includes("should be a string."), msg);
     },
   );
 
@@ -3272,7 +3267,7 @@ describe("validation", () => {
   // The same URL with the single slash Node's URL parser normalizes to three
   const WEBPACK_SHORT_FILE_URL = "file:/directory/deep/tree";
 
-  /** @type {Record<string, Record<string, EXPECTED_ANY>>} */
+  /** @type {Record<string, Record<string, unknown>>} */
   const webpackAbsolutePathOptions = {
     "cache.cacheDirectory": {
       cache: { type: "filesystem", cacheDirectory: WEBPACK_FILE_URL },
@@ -3381,7 +3376,7 @@ describe("validation", () => {
   }
 
   // The prefix must not turn an option that wants a relative path into an absolute one
-  it.each([
+  for (const [option, config] of [
     ["output.filename", { output: { filename: WEBPACK_FILE_URL } }],
     [
       "output.sourceMapFilename",
@@ -3391,21 +3386,21 @@ describe("validation", () => {
       "output.assetModuleFilename",
       { output: { assetModuleFilename: WEBPACK_FILE_URL } },
     ],
-  ])(
-    "should fail validation for `file://` for the relative webpack option `%s`",
-    (option, config) => {
-      expect(() => validate(webpackSchema, config)).toThrow(
+  ]) {
+    it(`should fail validation for \`file://\` for the relative webpack option \`${option}\``, () => {
+      assert.throws(
+        () => validate(webpackSchema, config),
         /is an absolute path!/,
       );
-    },
-  );
+    });
+  }
 
   createFailedTestCase(
     "formatExclusiveMaximum #1",
     {
       formatExclusiveMaximum: "2016-02-05",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3413,7 +3408,7 @@ describe("validation", () => {
     {
       formatExclusiveMaximum: "2016-12-27",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3421,7 +3416,7 @@ describe("validation", () => {
     {
       enumKeywordAndUndefined: "foo",
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3429,7 +3424,7 @@ describe("validation", () => {
     {
       arrayStringAndEnum: ["foo", "bar", 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createSuccessTestCase("array with enum and undefinedAsNull and undefined", {
@@ -3441,7 +3436,7 @@ describe("validation", () => {
     {
       arrayStringAndEnum: ["foo", "bar", undefined, 1],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3449,7 +3444,7 @@ describe("validation", () => {
     {
       arrayStringAndEnumAndNoUndefined: ["foo", "bar", undefined],
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 
   createFailedTestCase(
@@ -3457,6 +3452,6 @@ describe("validation", () => {
     {
       stringTypeAndUndefinedAsNull: 1,
     },
-    (msg) => expect(msg).toMatchSnapshot(),
+    (msg, t) => t.assert.snapshot(msg),
   );
 });

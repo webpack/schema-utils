@@ -11,7 +11,7 @@ const getAjv = memoize(() => {
   const addFormats = require("./util/formats").default;
 
   /**
-   * @type {Ajv}
+   * @type {import("ajv").default}
    */
   const ajv = new Ajv({
     strict: false,
@@ -49,9 +49,6 @@ const getAjv = memoize(() => {
 /** @typedef {import("json-schema").JSONSchema7} JSONSchema7 */
 /** @typedef {import("ajv").ErrorObject} ErrorObject */
 /* eslint-enable webpack/prefer-import-tag */
-
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
 
 /**
  * @typedef {object} ExtendedSchema
@@ -456,8 +453,8 @@ function loadFileSchema(uri) {
   const { readFileSync } = require("fs");
   const { fileURLToPath } = require("url");
 
-  return require("./util/json").default(
-    readFileSync(fileURLToPath(uri), "utf8"),
+  return /** @type {Schema | boolean} */ (
+    require("./util/json").default(readFileSync(fileURLToPath(uri), "utf8"))
   );
 }
 
@@ -534,9 +531,9 @@ function validateObject(compiledSchema, options) {
 
 /**
  * A check precompiled from a schema with `precompile`, it only says whether the value is valid.
- * @callback PrecompiledCheck
- * @param {EXPECTED_ANY} value value
- * @returns {boolean} true when valid, otherwise false
+ *
+ * It is the type of a method, so a check declared for the exact type of its options is accepted too.
+ * @typedef {{ check(value: unknown): boolean }["check"]} PrecompiledCheck
  */
 
 /**

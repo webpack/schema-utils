@@ -1,3 +1,5 @@
+import assert from "assert";
+import { describe, it } from "node:test";
 import { validate } from "../src";
 
 /**
@@ -50,8 +52,14 @@ describe("filter errors", () => {
 
     const message = getMessage(schema, { foobar: 1, foo: 1 });
 
-    expect(message).toContain("configuration.foobar should be a string.");
-    expect(message).toContain("configuration.foo should be a string.");
+    assert.ok(
+      message.includes("configuration.foobar should be a string."),
+      message,
+    );
+    assert.ok(
+      message.includes("configuration.foo should be a string."),
+      message,
+    );
   });
 
   it("should not nest errors of a nested property inside errors of an unrelated property", () => {
@@ -65,8 +73,11 @@ describe("filter errors", () => {
 
     const message = getMessage(schema, { a: { b: 1 }, b: 1 });
 
-    expect(message).toContain("configuration.a.b should be a string.");
-    expect(message).toContain("configuration.b should be an array");
+    assert.ok(
+      message.includes("configuration.a.b should be a string."),
+      message,
+    );
+    assert.ok(message.includes("configuration.b should be an array"), message);
   });
 
   it("should nest errors of nested properties inside errors of their parent", () => {
@@ -84,11 +95,11 @@ describe("filter errors", () => {
 
     const errors = getErrors(schema, { a: { b: 1 } });
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0].keyword).toBe("anyOf");
-    expect(errors[0].instancePath).toBe("/a");
-    expect(errors[0].children.map((error) => error.instancePath)).toContain(
-      "/a/b",
+    assert.strictEqual(errors.length, 1);
+    assert.strictEqual(errors[0].keyword, "anyOf");
+    assert.strictEqual(errors[0].instancePath, "/a");
+    assert.ok(
+      errors[0].children.map((error) => error.instancePath).includes("/a/b"),
     );
   });
 
@@ -107,41 +118,46 @@ describe("filter errors", () => {
 
     const errors = getErrors(schema, options);
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0].children).toHaveLength(9);
-    expect(
+    assert.strictEqual(errors.length, 1);
+    assert.strictEqual(errors[0].children.length, 9);
+    assert.strictEqual(
       errors[0].children.every(
         (error) => typeof error.children === "undefined",
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   // Errors are collected by scanning them directly below a threshold and through an instance path
   // index above it, both have to nest them the same way
-  it.each([3, 40])("should nest the same way for %i errors", (length) => {
-    const properties = { nested: { type: "object", properties: {} } };
+  for (const length of [3, 40]) {
+    it(`should nest the same way for ${length} errors`, () => {
+      const properties = { nested: { type: "object", properties: {} } };
 
-    for (let i = 0; i < length; i++) {
-      properties.nested.properties[`p${i}`] = { type: "string" };
-    }
+      for (let i = 0; i < length; i++) {
+        properties.nested.properties[`p${i}`] = { type: "string" };
+      }
 
-    const schema = { type: "object", properties };
-    const options = { nested: {} };
+      const schema = { type: "object", properties };
+      const options = { nested: {} };
 
-    for (let i = 0; i < length; i++) {
-      options.nested[`p${i}`] = 1;
-    }
+      for (let i = 0; i < length; i++) {
+        options.nested[`p${i}`] = 1;
+      }
 
-    const errors = getErrors(schema, options);
+      const errors = getErrors(schema, options);
 
-    expect(errors).toHaveLength(length);
-    expect(errors.every((error) => typeof error.children === "undefined")).toBe(
-      true,
-    );
-    expect(errors.map((error) => error.instancePath)).toStrictEqual(
-      Array.from({ length }, (_, i) => `/nested/p${i}`),
-    );
-  });
+      assert.strictEqual(errors.length, length);
+      assert.strictEqual(
+        errors.every((error) => typeof error.children === "undefined"),
+        true,
+      );
+      assert.deepStrictEqual(
+        errors.map((error) => error.instancePath),
+        Array.from({ length }, (_, i) => `/nested/p${i}`),
+      );
+    });
+  }
 
   // `groupChildrenByFirstChild` puts the errors of an inner `anyOf` under it
   it("should group the children of a nested `anyOf`", () => {
@@ -159,11 +175,17 @@ describe("filter errors", () => {
 
     const message = getMessage(schema, { a: {} });
 
-    expect(message).toContain("configuration.a should be one of these:");
-    expect(message).toContain("string | number | boolean");
+    assert.ok(
+      message.includes("configuration.a should be one of these:"),
+      message,
+    );
+    assert.ok(message.includes("string | number | boolean"), message);
     // the inner `anyOf` and its own branches, not a flat list of every branch
-    expect(message).toContain(
-      "configuration.a should be one of these:\n   string | number",
+    assert.ok(
+      message.includes(
+        "configuration.a should be one of these:\n   string | number",
+      ),
+      message,
     );
   });
 
@@ -192,14 +214,14 @@ describe("filter errors", () => {
 
     const errors = getErrors(schema, options);
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0].keyword).toBe("anyOf");
-    expect(errors[0].instancePath).toBe("/a");
+    assert.strictEqual(errors.length, 1);
+    assert.strictEqual(errors[0].keyword, "anyOf");
+    assert.strictEqual(errors[0].instancePath, "/a");
 
     const children = errors[0].children.map((error) => error.instancePath);
 
     // every nested error, in the order it was reported, plus the error for the second branch
-    expect(children).toStrictEqual([
+    assert.deepStrictEqual(children, [
       ...Array.from({ length }, (_, i) => `/a/p${i}`),
       "/a",
     ]);
@@ -224,10 +246,10 @@ describe("filter errors", () => {
     const errors = getErrors(schema, options);
     const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
 
-    expect(errors).toHaveLength(1);
-    expect(errors[0].children).toHaveLength(39999);
-    expect(elapsed).toBeLessThan(5000);
-  }, 30000);
+    assert.strictEqual(errors.length, 1);
+    assert.strictEqual(errors[0].children.length, 39999);
+    assert.ok(elapsed < 5000);
+  });
 
   // The errors of each entry used to be spread into the result with `push(...errors)`, which
   // overflows the call stack for a large amount of errors
@@ -243,9 +265,9 @@ describe("filter errors", () => {
 
     const errors = getErrors(schema, options);
 
-    expect(errors).toHaveLength(200000);
-    expect(errors[0].instancePath).toBe("[0]/list/0");
-  }, 30000);
+    assert.strictEqual(errors.length, 200000);
+    assert.strictEqual(errors[0].instancePath, "[0]/list/0");
+  });
 
   it("should filter a large amount of errors with distinct instance paths in a reasonable time", () => {
     const schema = {
@@ -264,7 +286,7 @@ describe("filter errors", () => {
     const errors = getErrors(schema, options);
     const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
 
-    expect(errors).toHaveLength(40000);
-    expect(elapsed).toBeLessThan(5000);
-  }, 30000);
+    assert.strictEqual(errors.length, 40000);
+    assert.ok(elapsed < 5000);
+  });
 });

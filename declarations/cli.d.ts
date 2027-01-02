@@ -1,4 +1,3 @@
-export default cli;
 export type CliIO = {
   /**
    * prints a message
@@ -21,3 +20,4 @@ export type CliIO = {
  * @returns {Promise<number>} exit code
  */
 declare function cli(args: string[], io: CliIO): Promise<number>;
+export default cli;

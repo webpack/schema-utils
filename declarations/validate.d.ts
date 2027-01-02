@@ -1,9 +1,7 @@
-export { default as ValidationError } from "./ValidationError";
 export type JSONSchema4 = import("json-schema").JSONSchema4;
 export type JSONSchema6 = import("json-schema").JSONSchema6;
 export type JSONSchema7 = import("json-schema").JSONSchema7;
 export type ErrorObject = import("ajv").ErrorObject;
-export type EXPECTED_ANY = any;
 export type ExtendedSchema = {
   /**
    * format minimum
@@ -57,10 +55,24 @@ export type ValidationErrorConfiguration = {
    */
   postFormatter?: PostFormatter | undefined;
 };
+export type SkipValidationState = {
+  /**
+   * true when validation is disabled
+   */
+  skip: boolean;
+};
 /**
- * A node of the prefix tree used by `filterErrors` to look up already reported errors by their
- * instance path.
+ * @returns {void}
  */
+declare function enableValidation(): void;
+/**
+ * @returns {void}
+ */
+declare function disableValidation(): void;
+/**
+ * @returns {boolean} true when need validate, otherwise false
+ */
+declare function needValidate(): boolean;
 export type ErrorPathNode = {
   /**
    * positions (in the result array) of the errors reported for exactly this instance path
@@ -75,31 +87,9 @@ export type ErrorPathNode = {
    */
   size: number;
 };
-/**
- * A check precompiled from a schema with `precompile`, it only says whether the value is valid.
- */
-export type PrecompiledCheck = (value: EXPECTED_ANY) => boolean;
-/**
- * Whether validation is skipped, shared by every `schema-utils` in the process.
- */
-export type SkipValidationState = {
-  /**
-   * true when validation is disabled
-   */
-  skip: boolean;
-};
-/**
- * @returns {void}
- */
-export function disableValidation(): void;
-/**
- * @returns {void}
- */
-export function enableValidation(): void;
-/**
- * @returns {boolean} true when need validate, otherwise false
- */
-export function needValidate(): boolean;
+export type PrecompiledCheck = {
+  check(value: unknown): boolean;
+}["check"];
 /**
  * @param {Schema} schema schema
  * @param {object[] | object} options options
@@ -107,9 +97,11 @@ export function needValidate(): boolean;
  * @param {PrecompiledCheck=} check precompiled check of the schema, so a valid value never compiles the schema
  * @returns {void}
  */
-export function validate(
+declare function validate(
   schema: Schema,
   options: object[] | object,
   configuration?: ValidationErrorConfiguration | undefined,
   check?: PrecompiledCheck | undefined,
 ): void;
+export { disableValidation, enableValidation, needValidate, validate };
+export { default as ValidationError } from "./ValidationError";

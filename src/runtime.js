@@ -5,49 +5,40 @@
 // guaranteed to be resolvable from their files. Every helper is a getter, so a check only loads
 // the ones its schema needs.
 
-/* eslint-disable jsdoc/reject-any-type */
-
-/** @type {Record<string, any> | undefined} */
+/** @type {Record<string, import("ajv").Format> | undefined} */
 let formats;
 
 /**
- * @typedef {object} Runtime
- * @property {(a: any, b: any) => boolean} equal deep equality for `const`, `enum` and `uniqueItems`
- * @property {(str: string) => number} ucs2length string length in code points for `minLength` and `maxLength`
- * @property {any} uri URI parser for `$ref` to an `$id`
- * @property {Record<string, any>} formats formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
+ * - `equal` is the deep equality for `const`, `enum` and `uniqueItems`
+ * - `ucs2length` is the string length in code points for `minLength` and `maxLength`
+ * - `uri` is the URI parser for `$ref` to an `$id`
+ * - `formats` are the formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
+ * @type {{ equal: (a: unknown, b: unknown) => boolean, ucs2length: (str: string) => number, uri: import("ajv/dist/types").UriResolver, formats: Record<string, import("ajv").Format> }}
  */
-
-/** @type {Runtime} */
-const runtime = /** @type {any} */ ({});
-
-Object.defineProperties(runtime, {
-  equal: {
-    enumerable: true,
-    get: () => require("ajv/dist/runtime/equal").default,
+const runtime = {
+  get equal() {
+    // The type of `ajv` for it cannot be called with `node16` module resolution
+    return /** @type {(a: unknown, b: unknown) => boolean} */ (
+      /** @type {unknown} */ (require("ajv/dist/runtime/equal").default)
+    );
   },
-  ucs2length: {
-    enumerable: true,
-    get: () => require("ajv/dist/runtime/ucs2length").default,
+  get ucs2length() {
+    return require("ajv/dist/runtime/ucs2length").default;
   },
-  uri: {
-    enumerable: true,
-    get: () => require("ajv/dist/runtime/uri").default,
+  get uri() {
+    return require("ajv/dist/runtime/uri").default;
   },
-  formats: {
-    enumerable: true,
-    get: () => {
-      if (!formats) {
-        const { withComparators } = require("./util/formats");
+  get formats() {
+    if (!formats) {
+      const { withComparators } = require("./util/formats");
 
-        formats = withComparators(
-          require("ajv-formats/dist/formats").fullFormats,
-        );
-      }
+      formats = withComparators(
+        require("ajv-formats/dist/formats").fullFormats,
+      );
+    }
 
-      return formats;
-    },
+    return formats;
   },
-});
+};
 
 module.exports = runtime;

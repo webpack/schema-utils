@@ -1,31 +1,14 @@
 export = runtime;
 /**
- * @typedef {object} Runtime
- * @property {(a: any, b: any) => boolean} equal deep equality for `const`, `enum` and `uniqueItems`
- * @property {(str: string) => number} ucs2length string length in code points for `minLength` and `maxLength`
- * @property {any} uri URI parser for `$ref` to an `$id`
- * @property {Record<string, any>} formats formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
+ * - `equal` is the deep equality for `const`, `enum` and `uniqueItems`
+ * - `ucs2length` is the string length in code points for `minLength` and `maxLength`
+ * - `uri` is the URI parser for `$ref` to an `$id`
+ * - `formats` are the formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
+ * @type {{ equal: (a: unknown, b: unknown) => boolean, ucs2length: (str: string) => number, uri: import("ajv/dist/types").UriResolver, formats: Record<string, import("ajv").Format> }}
  */
-/** @type {Runtime} */
-declare const runtime: Runtime;
-declare namespace runtime {
-  export { Runtime };
-}
-type Runtime = {
-  /**
-   * deep equality for `const`, `enum` and `uniqueItems`
-   */
-  equal: (a: any, b: any) => boolean;
-  /**
-   * string length in code points for `minLength` and `maxLength`
-   */
+declare const runtime: {
+  equal: (a: unknown, b: unknown) => boolean;
   ucs2length: (str: string) => number;
-  /**
-   * URI parser for `$ref` to an `$id`
-   */
-  uri: any;
-  /**
-   * formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
-   */
-  formats: Record<string, any>;
+  uri: import("ajv/dist/types").UriResolver;
+  formats: Record<string, import("ajv").Format>;
 };

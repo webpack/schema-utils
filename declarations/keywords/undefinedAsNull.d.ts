@@ -1,4 +1,7 @@
-export default addUndefinedAsNullKeyword;
+/** @typedef {import("ajv").default} Ajv */
+/** @typedef {import("ajv").SchemaValidateFunction} SchemaValidateFunction */
+/** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
+/** @typedef {import("ajv").ValidateFunction} ValidateFunction */
 export type Ajv = import("ajv").default;
 export type SchemaValidateFunction = import("ajv").SchemaValidateFunction;
 export type AnySchemaObject = import("ajv").AnySchemaObject;
@@ -12,9 +15,11 @@ export type ValidateFunction = import("ajv").ValidateFunction;
  * @param {AnySchemaObject} parentSchema schema with `undefinedAsNull`
  * @returns {boolean} true when `null` passes the schema
  */
-export function acceptsNull(parentSchema: AnySchemaObject): boolean;
+declare function acceptsNull(parentSchema: AnySchemaObject): boolean;
 /**
  * @param {Ajv} ajv ajv
  * @returns {Ajv} configured ajv
  */
 declare function addUndefinedAsNullKeyword(ajv: Ajv): Ajv;
+export { acceptsNull };
+export default addUndefinedAsNullKeyword;

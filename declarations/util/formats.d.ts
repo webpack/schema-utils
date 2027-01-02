@@ -1,14 +1,3 @@
-export default addFormats;
-export type TimeOptions = {
-  /**
-   * whether a time without a time zone is not compared, like `time` and `date-time` do not validate it
-   */
-  requireTimeZone: boolean;
-  /**
-   * whether to apply the time zone offset, `iso-time` ignores it
-   */
-  applyTimeZone: boolean;
-};
 export type Instant = {
   /**
    * whole seconds, since the Unix epoch for a date-time or since midnight for a time
@@ -23,21 +12,33 @@ export type Instant = {
    */
   fraction: string;
 };
-/** @type {Record<string, (a: any, b: any) => number | undefined>} */
-export const comparators: Record<
+export type TimeOptions = {
+  /**
+   * whether a time without a time zone is not compared, like `time` and `date-time` do not validate it
+   */
+  requireTimeZone: boolean;
+  /**
+   * whether to apply the time zone offset, `iso-time` ignores it
+   */
+  applyTimeZone: boolean;
+};
+/** @type {Record<string, (a: unknown, b: unknown) => number | undefined>} */
+declare const comparators: Record<
   string,
-  (a: any, b: any) => number | undefined
+  (a: unknown, b: unknown) => number | undefined
 >;
 /**
- * @param {Record<string, any>} formats formats of `ajv-formats`
- * @returns {Record<string, any>} the formats with the exact comparators
+ * @param {Record<string, import("ajv").Format>} formats formats of `ajv-formats`
+ * @returns {Record<string, import("ajv").Format>} the formats with the exact comparators
  */
-export function withComparators(
-  formats: Record<string, any>,
-): Record<string, any>;
+declare function withComparators(
+  formats: Record<string, import("ajv").Format>,
+): Record<string, import("ajv").Format>;
 /**
  * Registers the formats of `ajv-formats` with the exact comparators.
  * @param {import("ajv").default} ajv ajv
  * @returns {import("ajv").default} ajv
  */
 declare function addFormats(ajv: import("ajv").default): import("ajv").default;
+export { comparators, withComparators };
+export default addFormats;

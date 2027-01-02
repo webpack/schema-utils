@@ -1,3 +1,6 @@
+import assert from "assert";
+import { describe, it } from "node:test";
+
 const humanize = require("../src/util/humanize");
 
 const words = [
@@ -17,7 +20,7 @@ const words = [
 describe("humanize", () => {
   for (const [provided, expected] of words) {
     it(JSON.stringify(provided), () => {
-      expect(humanize(provided)).toBe(expected);
+      assert.strictEqual(humanize(provided), expected);
     });
   }
 });
