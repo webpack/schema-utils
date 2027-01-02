@@ -1,5 +1,6 @@
-export = equal;
 /** @typedef {any} EXPECTED_ANY */
+export = equal;
+type EXPECTED_ANY = any;
 /**
  * Deep equality with the answers of `fast-deep-equal`, which `ajv` compares with.
  *
@@ -13,4 +14,3 @@ declare function equal(a: EXPECTED_ANY, b: EXPECTED_ANY): boolean;
 declare namespace equal {
   export { EXPECTED_ANY };
 }
-type EXPECTED_ANY = any;

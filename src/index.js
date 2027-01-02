@@ -27,11 +27,9 @@ const {
 // Loaded on demand, a precompiled schema is generated at build time, never at runtime
 const precompile = (...args) => require("./precompile").default(...args);
 
-module.exports = {
-  ValidationError,
-  disableValidation,
-  enableValidation,
-  needValidate,
-  precompile,
-  validate,
-};
+module.exports.ValidationError = ValidationError;
+module.exports.disableValidation = disableValidation;
+module.exports.enableValidation = enableValidation;
+module.exports.needValidate = needValidate;
+module.exports.precompile = precompile;
+module.exports.validate = validate;

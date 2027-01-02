@@ -1,7 +1,12 @@
-export default precompile;
-/**
- * The JSON pointers `$ref`s point to, as a tree of their segments.
- */
+/** @typedef {import("ajv").default} Ajv */
+/** @typedef {import("ajv").AnySchemaObject} AnySchemaObject */
+/** @typedef {import("ajv").KeywordCxt} KeywordCxt */
+/** @typedef {import("./validate").Schema} Schema */
+export type Ajv = import("ajv").default;
+export type AnySchemaObject = import("ajv").AnySchemaObject;
+export type KeywordCxt = import("ajv").KeywordCxt;
+export type Schema = import("./validate").Schema;
+export type EXPECTED_ANY = any;
 export type RefTargets = {
   /**
    * targets below, by segment
@@ -26,11 +31,6 @@ export type PrecompileOptions = {
    */
   minify?: boolean | undefined;
 };
-export type Ajv = import("ajv").default;
-export type AnySchemaObject = import("ajv").AnySchemaObject;
-export type KeywordCxt = import("ajv").KeywordCxt;
-export type Schema = import("./validate").Schema;
-export type EXPECTED_ANY = any;
 /**
  * @typedef {object} PrecompileOptions
  * @property {((uri: string) => Promise<AnySchemaObject>)=} loadSchema loads a schema an external `$ref` points to
@@ -48,3 +48,4 @@ declare function precompile(
   schema: Schema,
   options?: PrecompileOptions | undefined,
 ): Promise<string>;
+export default precompile;

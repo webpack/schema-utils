@@ -11,7 +11,7 @@ const getAjv = memoize(() => {
   const addFormats = require("./util/formats").default;
 
   /**
-   * @type {Ajv}
+   * @type {import("ajv").default}
    */
   const ajv = new Ajv({
     strict: false,

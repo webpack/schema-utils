@@ -1,7 +1,11 @@
-export default ValidationError;
-/**
- * An `anyOf` or `oneOf` error whose children are looked for, with the refs of its branches.
- */
+export type JSONSchema6 = import("json-schema").JSONSchema6;
+export type JSONSchema7 = import("json-schema").JSONSchema7;
+export type Schema = import("./validate").Schema;
+export type ValidationErrorConfiguration =
+  import("./validate").ValidationErrorConfiguration;
+export type PostFormatter = import("./validate").PostFormatter;
+export type SchemaUtilErrorObject = import("./validate").SchemaUtilErrorObject;
+export type EXPECTED_ANY = any;
 export type ParentError = {
   /**
    * error
@@ -12,25 +16,7 @@ export type ParentError = {
    */
   refs: string[];
 };
-export type JSONSchema6 = import("json-schema").JSONSchema6;
-export type JSONSchema7 = import("json-schema").JSONSchema7;
-export type Schema = import("./validate").Schema;
-export type ValidationErrorConfiguration =
-  import("./validate").ValidationErrorConfiguration;
-export type PostFormatter = import("./validate").PostFormatter;
-export type SchemaUtilErrorObject = import("./validate").SchemaUtilErrorObject;
-export type EXPECTED_ANY = any;
 declare class ValidationError extends Error {
-  /**
-   * @param {SchemaUtilErrorObject[]} errors array of error objects
-   * @param {Schema} schema schema
-   * @param {ValidationErrorConfiguration} configuration configuration
-   */
-  constructor(
-    errors: SchemaUtilErrorObject[],
-    schema: Schema,
-    configuration?: ValidationErrorConfiguration,
-  );
   /** @type {SchemaUtilErrorObject[]} */
   errors: SchemaUtilErrorObject[];
   /** @type {Schema} */
@@ -58,6 +44,16 @@ declare class ValidationError extends Error {
         bases: Map<Schema, string>;
       }
     | undefined;
+  /**
+   * @param {SchemaUtilErrorObject[]} errors array of error objects
+   * @param {Schema} schema schema
+   * @param {ValidationErrorConfiguration} configuration configuration
+   */
+  constructor(
+    errors: SchemaUtilErrorObject[],
+    schema: Schema,
+    configuration?: ValidationErrorConfiguration,
+  );
   /**
    * The schemas with an `$id` or an `$anchor`, by every URI they can be referred to with, and the
    * URI of the document every schema is in, the base its `$ref` is resolved against.
@@ -155,3 +151,4 @@ declare class ValidationError extends Error {
    */
   formatValidationErrors(errors: SchemaUtilErrorObject[]): string;
 }
+export default ValidationError;

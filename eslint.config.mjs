@@ -11,6 +11,22 @@ export default defineConfig([
     },
   },
   {
+    // Jest runs the tests on the versions of Node.js that lack `node:test`
+    files: ["test/**/*.js"],
+    rules: {
+      "n/no-unsupported-features/node-builtins": "off",
+    },
+  },
+  {
+    // Builds the package, on an active LTS release only
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { ecmaVersion: "latest" },
+    rules: {
+      "n/no-unsupported-features/es-syntax": "off",
+      "n/no-unsupported-features/node-builtins": "off",
+    },
+  },
+  {
     files: ["bin/**/*.js"],
     rules: {
       // Node.js has always skipped the hashbang of the file it runs

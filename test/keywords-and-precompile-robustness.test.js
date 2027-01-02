@@ -1,4 +1,6 @@
+import assert from "assert";
 import fs from "fs";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import os from "os";
 import path from "path";
 
@@ -76,8 +78,8 @@ describe("format limits with $data", () => {
       { format: "valueOf", value: "2021-01-01" },
       { format: "__proto__", value: "2021-01-01" },
     ]) {
-      expect(getMessage(formatSchema, options)).toBeUndefined();
-      expect(check(options)).toBe(true);
+      assert.strictEqual(getMessage(formatSchema, options), undefined);
+      assert.strictEqual(check(options), true);
     }
   });
 
@@ -85,10 +87,12 @@ describe("format limits with $data", () => {
     const check = await getCheck(formatSchema);
     const options = { format: "date", value: "2021-01-01" };
 
-    expect(getMessage(formatSchema, options)).toContain(
-      'configuration.value should be <= "2020-01-01"',
+    assert.ok(
+      getMessage(formatSchema, options).includes(
+        'configuration.value should be <= "2020-01-01"',
+      ),
     );
-    expect(check(options)).toBe(false);
+    assert.strictEqual(check(options), false);
   });
 
   describe("formatExclusiveMaximum with $data", () => {
@@ -105,7 +109,7 @@ describe("format limits with $data", () => {
       },
     };
 
-    it.each([
+    for (const [flag, value, expected] of [
       [true, "2020-01-01", '< "2020-01-01"'],
       [true, "2021-01-01", '< "2020-01-01"'],
       [true, "2019-01-01", undefined],
@@ -114,25 +118,25 @@ describe("format limits with $data", () => {
       [undefined, "2021-01-01", '<= "2020-01-01"'],
       ["2020-06-01", "2020-06-01", '< "2020-06-01"'],
       ["2020-06-01", "2020-05-01", '<= "2020-01-01"'],
-    ])(
-      "should use %p as a flag or a limit for %p",
-      async (flag, value, expected) => {
+    ]) {
+      it(`should use ${JSON.stringify(flag)} as a flag or a limit for ${JSON.stringify(value)}`, async () => {
         const message = getMessage(schema, { flag, value });
         const check = await getCheck(schema);
 
         if (expected) {
-          expect(message).toContain(
-            `configuration.value should be ${expected}`,
+          assert.ok(
+            message.includes(`configuration.value should be ${expected}`),
+            message,
           );
           // One error, not one of `formatMaximum` too
-          expect(message.match(/should be/g)).toHaveLength(1);
+          assert.strictEqual(message.match(/should be/g).length, 1);
         } else {
-          expect(message).toBeUndefined();
+          assert.strictEqual(message, undefined);
         }
 
-        expect(check({ flag, value })).toBe(!expected);
-      },
-    );
+        assert.strictEqual(check({ flag, value }), !expected);
+      });
+    }
 
     it("should only be a flag with formatMaximum", async () => {
       const withoutLimit = {
@@ -147,12 +151,14 @@ describe("format limits with $data", () => {
         },
       };
 
-      expect(
+      assert.strictEqual(
         getMessage(withoutLimit, { flag: true, value: "2021-01-01" }),
-      ).toBeUndefined();
-      expect(
+        undefined,
+      );
+      assert.strictEqual(
         (await getCheck(withoutLimit))({ flag: true, value: "2021-01-01" }),
-      ).toBe(true);
+        true,
+      );
     });
 
     it("should skip a missing $data limit of the flag", () => {
@@ -170,22 +176,27 @@ describe("format limits with $data", () => {
         },
       };
 
-      expect(
+      assert.strictEqual(
         getMessage(dataLimit, { flag: true, value: "2021-01-01" }),
-      ).toBeUndefined();
-      expect(
+        undefined,
+      );
+      assert.ok(
         getMessage(dataLimit, {
           flag: true,
           limit: "2021-01-01",
           value: "2021-01-01",
-        }),
-      ).toContain('configuration.value should be < "2021-01-01"');
-      expect(
-        getMessage(dataLimit, { flag: true, limit: 1, value: "2021-01-01" }),
-      ).toContain("configuration.value should be < 1");
+        }).includes('configuration.value should be < "2021-01-01"'),
+      );
+      assert.ok(
+        getMessage(dataLimit, {
+          flag: true,
+          limit: 1,
+          value: "2021-01-01",
+        }).includes("configuration.value should be < 1"),
+      );
     });
 
-    it.each([
+    for (const [name, exclusive, limit] of [
       ["false", false, {}],
       ["true without a limit", true, {}],
       [
@@ -193,9 +204,8 @@ describe("format limits with $data", () => {
         true,
         { formatMaximum: { $data: "1/limit" } },
       ],
-    ])(
-      "should skip the check with a $data format and a $data flag that is %s",
-      async (name, exclusive, limit) => {
+    ]) {
+      it(`should skip the check with a $data format and a $data flag that is ${name}`, async () => {
         const schema = {
           type: "object",
           properties: {
@@ -212,10 +222,10 @@ describe("format limits with $data", () => {
         };
         const value = { format: "email", exclusive, value: "a@b.c" };
 
-        expect(getMessage(schema, value)).toBeUndefined();
-        expect((await getCheck(schema))(value)).toBe(true);
-      },
-    );
+        assert.strictEqual(getMessage(schema, value), undefined);
+        assert.strictEqual((await getCheck(schema))(value), true);
+      });
+    }
 
     it("should skip a missing $data limit with a $data format", async () => {
       const schema = {
@@ -233,8 +243,8 @@ describe("format limits with $data", () => {
       };
       const value = { format: "email", value: "a@b.c" };
 
-      expect(getMessage(schema, value)).toBeUndefined();
-      expect((await getCheck(schema))(value)).toBe(true);
+      assert.strictEqual(getMessage(schema, value), undefined);
+      assert.strictEqual((await getCheck(schema))(value), true);
     });
   });
 });
@@ -245,19 +255,23 @@ describe("absolutePath", () => {
     const check = await getCheck(schema);
 
     for (const value of ["\\foo", "\\\\server\\share", "C:\\foo", "/foo"]) {
-      expect(getMessage(schema, value)).toBeUndefined();
-      expect(check(value)).toBe(true);
+      assert.strictEqual(getMessage(schema, value), undefined);
+      assert.strictEqual(check(value), true);
     }
 
-    expect(
-      getMessage({ type: "string", absolutePath: false }, "\\foo"),
-    ).toContain('the provided value "\\\\foo" is an absolute path!');
+    assert.ok(
+      getMessage({ type: "string", absolutePath: false }, "\\foo").includes(
+        'the provided value "\\\\foo" is an absolute path!',
+      ),
+    );
   });
 
   it("should report an exclamation mark", () => {
-    expect(
-      getMessage({ type: "string", absolutePath: true }, "/a!b"),
-    ).toContain("contains exclamation mark (!)");
+    assert.ok(
+      getMessage({ type: "string", absolutePath: true }, "/a!b").includes(
+        "contains exclamation mark (!)",
+      ),
+    );
   });
 
   it("should take linear time in the amount of rejected paths", () => {
@@ -272,16 +286,19 @@ describe("absolutePath", () => {
       list: Array.from({ length: 100000 }, () => "relative"),
     });
 
-    expect(message).toContain(
-      'configuration.list[0]: The provided value "relative" is not an absolute path!',
+    assert.ok(
+      message.includes(
+        'configuration.list[0]: The provided value "relative" is not an absolute path!',
+      ),
+      message,
     );
     // It took more than 10 seconds when every error was concatenated to the ones before
-    expect(Date.now() - start).toBeLessThan(5000);
+    assert.ok(Date.now() - start < 5000);
   });
 });
 
 describe("undefinedAsNull", () => {
-  it.each([
+  for (const [name, branch] of [
     ["an enum without null", { undefinedAsNull: true, enum: [0, false] }],
     [
       "a keyword failing before it",
@@ -291,24 +308,26 @@ describe("undefinedAsNull", () => {
       "a key that is not an annotation",
       { undefinedAsNull: true, enum: [null, 0], "x-note": "not stripped" },
     ],
-  ])("should not set null for another branch with %s", async (name, branch) => {
-    const schema = {
-      type: "object",
-      properties: {
-        list: {
-          type: "array",
-          items: { anyOf: [branch, { not: { type: "null" } }] },
+  ]) {
+    it(`should not set null for another branch with ${name}`, async () => {
+      const schema = {
+        type: "object",
+        properties: {
+          list: {
+            type: "array",
+            items: { anyOf: [branch, { not: { type: "null" } }] },
+          },
         },
-      },
-    };
-    const validated = { list: [undefined] };
-    const checked = { list: [undefined] };
+      };
+      const validated = { list: [undefined] };
+      const checked = { list: [undefined] };
 
-    expect(getMessage(schema, validated)).toBeUndefined();
-    expect((await getCheck(schema))(checked)).toBe(true);
-    expect(validated.list[0]).toBeUndefined();
-    expect(checked.list[0]).toBeUndefined();
-  });
+      assert.strictEqual(getMessage(schema, validated), undefined);
+      assert.strictEqual((await getCheck(schema))(checked), true);
+      assert.strictEqual(validated.list[0], undefined);
+      assert.strictEqual(checked.list[0], undefined);
+    });
+  }
 
   it("should still set null with an enum that has null", async () => {
     const schema = {
@@ -323,10 +342,10 @@ describe("undefinedAsNull", () => {
     const validated = { list: [undefined] };
     const checked = { list: [undefined] };
 
-    expect(getMessage(schema, validated)).toBeUndefined();
-    expect((await getCheck(schema))(checked)).toBe(true);
-    expect(validated.list[0]).toBeNull();
-    expect(checked.list[0]).toBeNull();
+    assert.strictEqual(getMessage(schema, validated), undefined);
+    assert.strictEqual((await getCheck(schema))(checked), true);
+    assert.strictEqual(validated.list[0], null);
+    assert.strictEqual(checked.list[0], null);
   });
 
   it("should still set null with webpack schema annotations", async () => {
@@ -366,10 +385,10 @@ describe("undefinedAsNull", () => {
     const validated = { plugins: [undefined] };
     const checked = { plugins: [undefined] };
 
-    expect(getMessage(schema, validated)).toBeUndefined();
-    expect((await getCheck(schema))(checked)).toBe(true);
-    expect(validated.plugins[0]).toBeNull();
-    expect(checked.plugins[0]).toBeNull();
+    assert.strictEqual(getMessage(schema, validated), undefined);
+    assert.strictEqual((await getCheck(schema))(checked), true);
+    assert.strictEqual(validated.plugins[0], null);
+    assert.strictEqual(checked.plugins[0], null);
   });
 
   it("should not set null with a type, undefined fails a type anyway", () => {
@@ -388,7 +407,7 @@ describe("undefinedAsNull", () => {
       options,
     );
 
-    expect(options.list[0]).toBeUndefined();
+    assert.strictEqual(options.list[0], undefined);
   });
 });
 
@@ -458,10 +477,12 @@ describe("precompile", () => {
       },
     };
 
-    expect(getMessage(schema, { list: [undefined] })).toContain(
-      "configuration.list[0] should be one of these:",
+    assert.ok(
+      getMessage(schema, { list: [undefined] }).includes(
+        "configuration.list[0] should be one of these:",
+      ),
     );
-    expect((await getCheck(schema))({ list: [undefined] })).toBe(false);
+    assert.strictEqual((await getCheck(schema))({ list: [undefined] }), false);
   });
 
   it("should read package.json and schemas with a byte order mark", async () => {
@@ -473,11 +494,12 @@ describe("precompile", () => {
     );
     const result = await runCli(["precompile", schemaPath]);
 
-    expect(result).toEqual({ exitCode: 0, error: [] });
-    expect(fs.readFileSync(path.join(dir, "options.check.js"), "utf8")).toMatch(
+    assert.deepStrictEqual(result, { exitCode: 0, error: [] });
+    assert.match(
+      fs.readFileSync(path.join(dir, "options.check.js"), "utf8"),
       /export default/,
     );
-    expect(parseJson("\uFEFF[1]")).toEqual([1]);
+    assert.deepStrictEqual(parseJson("\uFEFF[1]"), [1]);
   });
 
   it("should resolve a cross-file $ref of a schema with a relative $id", async () => {
@@ -496,16 +518,17 @@ describe("precompile", () => {
     );
     const result = await runCli(["precompile", schemaPath]);
 
-    expect(result).toEqual({ exitCode: 0, error: [] });
+    assert.deepStrictEqual(result, { exitCode: 0, error: [] });
 
     const check = loadFile(path.join(dir, "options.check.js"));
 
-    expect(check({ name: "a" })).toBe(true);
-    expect(check({ name: 1 })).toBe(false);
+    assert.strictEqual(check({ name: "a" }), true);
+    assert.strictEqual(check({ name: 1 }), false);
     // The URL is made relative again, the code is the same on every machine
-    expect(
+    assert.doesNotMatch(
       fs.readFileSync(path.join(dir, "options.check.js"), "utf8"),
-    ).not.toMatch(/file:/);
+      /file:/,
+    );
   });
 
   it("should keep an absolute $id", async () => {
@@ -517,13 +540,15 @@ describe("precompile", () => {
       }),
     );
 
-    expect(await runCli(["precompile", schemaPath])).toEqual({
+    assert.deepStrictEqual(await runCli(["precompile", schemaPath]), {
       exitCode: 0,
       error: [],
     });
-    expect(
-      fs.readFileSync(path.join(dir, "options.check.js"), "utf8"),
-    ).toContain("https://example.com/options.json");
+    assert.ok(
+      fs
+        .readFileSync(path.join(dir, "options.check.js"), "utf8")
+        .includes("https://example.com/options.json"),
+    );
   });
 
   it("should keep $ref targets outside of definitions", async () => {
@@ -544,11 +569,11 @@ describe("precompile", () => {
     const code = await precompile(schema);
     const check = load(code);
 
-    expect(check({ a: "a", b: 1, d: true })).toBe(true);
-    expect(check({ a: 1 })).toBe(false);
-    expect(check({ b: 1.5 })).toBe(false);
-    expect(check({ d: 1 })).toBe(false);
-    expect(code).not.toMatch(/Dropped|Unused/);
+    assert.strictEqual(check({ a: "a", b: 1, d: true }), true);
+    assert.strictEqual(check({ a: 1 }), false);
+    assert.strictEqual(check({ b: 1.5 }), false);
+    assert.strictEqual(check({ d: 1 }), false);
+    assert.doesNotMatch(code, /Dropped|Unused/, code);
   });
 
   it("should keep a value a pointer runs through without a schema there", async () => {
@@ -563,8 +588,8 @@ describe("precompile", () => {
     };
     const check = load(await precompile(schema));
 
-    expect(check({ a: "a" })).toBe(true);
-    expect(check({ a: 1 })).toBe(false);
+    assert.strictEqual(check({ a: "a" }), true);
+    assert.strictEqual(check({ a: 1 }), false);
   });
 
   it("should keep $ref targets of a schema with an $id and of a loaded file", async () => {
@@ -592,16 +617,16 @@ describe("precompile", () => {
       }),
     );
 
-    expect(await runCli(["precompile", schemaPath])).toEqual({
+    assert.deepStrictEqual(await runCli(["precompile", schemaPath]), {
       exitCode: 0,
       error: [],
     });
 
     const check = loadFile(path.join(dir, "options.check.js"));
 
-    expect(check({ a: "a", b: 1, c: true })).toBe(true);
-    expect(check({ a: 1 })).toBe(false);
-    expect(check({ b: "a" })).toBe(false);
+    assert.strictEqual(check({ a: "a", b: 1, c: true }), true);
+    assert.strictEqual(check({ a: 1 }), false);
+    assert.strictEqual(check({ b: "a" }), false);
   });
 
   it("should keep an $id a kept pointer runs through", async () => {
@@ -627,9 +652,9 @@ describe("precompile", () => {
     });
     const check = load(code);
 
-    expect(check({ a: "a" })).toBe(true);
-    expect(check({ a: 1 })).toBe(false);
-    expect(code).not.toMatch(/Dropped/);
+    assert.strictEqual(check({ a: "a" }), true);
+    assert.strictEqual(check({ a: 1 }), false);
+    assert.doesNotMatch(code, /Dropped/, code);
   });
 
   it("should keep $ref targets of a file a file loaded later points to", async () => {
@@ -644,15 +669,15 @@ describe("precompile", () => {
       }),
     );
 
-    expect(await runCli(["precompile", schemaPath])).toEqual({
+    assert.deepStrictEqual(await runCli(["precompile", schemaPath]), {
       exitCode: 0,
       error: [],
     });
 
     const check = loadFile(path.join(dir, "options.check.js"));
 
-    expect(check({ a: "a" })).toBe(true);
-    expect(check({ a: 1 })).toBe(false);
+    assert.strictEqual(check({ a: "a" }), true);
+    assert.strictEqual(check({ a: 1 }), false);
   });
 
   // A double quote is not allowed in file names on Windows
@@ -685,15 +710,15 @@ describe("precompile", () => {
           }),
         );
 
-        expect(await runCli(["precompile", schemaPath])).toEqual({
+        assert.deepStrictEqual(await runCli(["precompile", schemaPath]), {
           exitCode: 0,
           error: [],
         });
 
         const check = loadFile(path.join(dir, 'we"ird/opt"ions.check.js'));
 
-        expect(check({ name: ["a", ["b"]] })).toBe(true);
-        expect(check({ name: 1 })).toBe(false);
+        assert.strictEqual(check({ name: ["a", ["b"]] }), true);
+        assert.strictEqual(check({ name: 1 }), false);
       });
     },
   );
@@ -708,10 +733,11 @@ describe("ValidationError", () => {
       definitions: { Item: { $id: "#item", type: "string" } },
     };
 
-    expect(new ValidationError([], schema).getSchemaPart("#item")).toBe(
+    assert.strictEqual(
+      new ValidationError([], schema).getSchemaPart("#item"),
       schema.definitions.Item,
     );
-    expect(getMessage(schema, 1)).toContain("object { a?: string, … }");
+    assert.ok(getMessage(schema, 1).includes("object { a?: string, … }"));
   });
 
   it("should keep the leading slash of a relative $id", () => {
@@ -723,14 +749,17 @@ describe("ValidationError", () => {
       definitions: { value: { type: "string" } },
     };
 
-    expect(
+    assert.strictEqual(
       new ValidationError([], schema).getSchemaPart(
         "#/definitions/value",
         schema.properties.a,
       ),
-    ).toBe(schema.definitions.value);
-    expect(getMessage(schema, {})).toContain(
-      "configuration misses the property 'a'. Should be:\n   string",
+      schema.definitions.value,
+    );
+    assert.ok(
+      getMessage(schema, {}).includes(
+        "configuration misses the property 'a'. Should be:\n   string",
+      ),
     );
   });
 
@@ -740,17 +769,18 @@ describe("ValidationError", () => {
       definitions: { Item: { $id: "item.json", type: "string" } },
     };
 
-    expect(new ValidationError([], schema).getSchemaPart("item.json")).toBe(
+    assert.strictEqual(
+      new ValidationError([], schema).getSchemaPart("item.json"),
       schema.definitions.Item,
     );
   });
 
   it("should show a boolean schema of a missing required property", () => {
-    expect(
+    assert.ok(
       getMessage(
         { type: "object", required: ["x"], properties: { x: true } },
         {},
-      ),
-    ).toContain("configuration misses the property 'x'. Should be:\n   true");
+      ).includes("configuration misses the property 'x'. Should be:\n   true"),
+    );
   });
 });

@@ -1,3 +1,5 @@
+import assert from "assert";
+import { describe, it } from "node:test";
 import { validate } from "../src";
 
 // eslint-disable-next-line jsdoc/reject-any-type
@@ -49,10 +51,13 @@ describe("large amount of errors", () => {
     });
     const listed = message.split("\n").filter((line) => line.startsWith(" - "));
 
-    expect(errors).toHaveLength(5000);
-    expect(listed).toHaveLength(101);
-    expect(listed[0]).toBe(" - configuration.list[0] should be a string.");
-    expect(listed[100]).toBe(" - and 4900 more errors");
+    assert.strictEqual(errors.length, 5000);
+    assert.strictEqual(listed.length, 101);
+    assert.strictEqual(
+      listed[0],
+      " - configuration.list[0] should be a string.",
+    );
+    assert.strictEqual(listed[100], " - and 4900 more errors");
   });
 
   it("should list at most 100 errors of a `anyOf` and count the rest", () => {
@@ -75,8 +80,8 @@ describe("large amount of errors", () => {
     const { message } = getError(schema, { a: unknownProperties(5000) });
     const listed = message.split("\n").filter((line) => line.includes(" * "));
 
-    expect(listed).toHaveLength(101);
-    expect(listed[100]).toContain("* and 4900 more errors");
+    assert.strictEqual(listed.length, 101);
+    assert.ok(listed[100].includes("* and 4900 more errors"));
   });
 
   it("should not list a count when nothing was left out", () => {
@@ -87,10 +92,11 @@ describe("large amount of errors", () => {
 
     const { message } = getError(schema, { list: [1, 2, 3] });
 
-    expect(message).not.toContain("more error");
-    expect(
-      message.split("\n").filter((line) => line.startsWith(" - ")),
-    ).toHaveLength(3);
+    assert.ok(!message.includes("more error"), message);
+    assert.strictEqual(
+      message.split("\n").filter((line) => line.startsWith(" - ")).length,
+      3,
+    );
   });
 
   it("should use the singular form for a single left out error", () => {
@@ -103,8 +109,8 @@ describe("large amount of errors", () => {
       list: Array.from({ length: 101 }, () => 1),
     });
 
-    expect(message).toContain(" - and 1 more error");
-    expect(message).not.toContain("more errors");
+    assert.ok(message.includes(" - and 1 more error"), message);
+    assert.ok(!message.includes("more errors"), message);
   });
 
   it("should keep the message small for a huge amount of errors", () => {
@@ -117,7 +123,7 @@ describe("large amount of errors", () => {
       list: Array.from({ length: 200000 }, () => 1),
     });
 
-    expect(errors).toHaveLength(200000);
-    expect(message.length).toBeLessThan(100 * 1024);
-  }, 30000);
+    assert.strictEqual(errors.length, 200000);
+    assert.ok(message.length < 100 * 1024);
+  });
 });

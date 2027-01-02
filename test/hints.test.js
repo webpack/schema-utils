@@ -1,3 +1,6 @@
+import assert from "assert";
+import { describe, it } from "node:test";
+
 const { stringHints } = require("../src/util/hints");
 
 /**
@@ -58,8 +61,12 @@ describe("hints", () => {
       const computedWithoutNot = stringHints(input, true);
       const computedWithNot = stringHints(input, false);
 
-      expect(computedWithNot).toEqual(expect.arrayContaining(withNot));
-      expect(computedWithoutNot).toEqual(expect.arrayContaining(withoutNot));
+      for (const hint of withNot) {
+        assert.ok(computedWithNot.includes(hint), hint);
+      }
+      for (const hint of withoutNot) {
+        assert.ok(computedWithoutNot.includes(hint), hint);
+      }
     });
   }
 });

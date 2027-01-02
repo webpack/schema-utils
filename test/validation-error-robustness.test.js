@@ -1,4 +1,6 @@
+import assert from "assert";
 import fs from "fs";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import os from "os";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -50,8 +52,11 @@ describe("ValidationError", () => {
       { values: [1], value: 2 },
     );
 
-    expect(message).toContain(
-      'configuration.value should be one of these:\n   one of the values of "1/values"',
+    assert.ok(
+      message.includes(
+        'configuration.value should be one of these:\n   one of the values of "1/values"',
+      ),
+      message,
     );
   });
 
@@ -65,7 +70,7 @@ describe("ValidationError", () => {
       1,
     );
 
-    expect(message).toContain("configuration should be an object:");
+    assert.ok(message.includes("configuration should be an object:"), message);
   });
 
   it("should format a circular value under a false schema", () => {
@@ -78,8 +83,11 @@ describe("ValidationError", () => {
       { x: value },
     );
 
-    expect(message).toContain("configuration.x boolean schema is false");
-    expect(message).toContain('"self": "[Circular]"');
+    assert.ok(
+      message.includes("configuration.x boolean schema is false"),
+      message,
+    );
+    assert.ok(message.includes('"self": "[Circular]"'), message);
   });
 
   it("should format recursive items", () => {
@@ -88,7 +96,7 @@ describe("ValidationError", () => {
       1,
     );
 
-    expect(message).toContain("[(recursive), ...]");
+    assert.ok(message.includes("[(recursive), ...]"), message);
   });
 
   it("should format recursive additionalProperties", () => {
@@ -97,7 +105,7 @@ describe("ValidationError", () => {
       1,
     );
 
-    expect(message).toContain("object { <key>: (recursive) }");
+    assert.ok(message.includes("object { <key>: (recursive) }"), message);
   });
 
   it("should not hang on a ref to an anchor", () => {
@@ -124,7 +132,7 @@ describe("ValidationError", () => {
       );
     });
 
-    expect(message).toContain("configuration should be a number.");
+    assert.ok(message.includes("configuration should be a number."), message);
   });
 
   it("should not hang on a ref to an $id", () => {
@@ -152,11 +160,11 @@ describe("ValidationError", () => {
       );
     });
 
-    expect(message).toContain("configuration should be a number.");
+    assert.ok(message.includes("configuration should be a number."), message);
   });
 
   it("should resolve refs to an anchor and an $anchor", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           type: "object",
@@ -164,8 +172,8 @@ describe("ValidationError", () => {
           definitions: { Name: { $id: "#name", type: "string" } },
         },
         { a: 1 },
-      ),
-    ).toContain("configuration.a should be a string.");
+      ).includes("configuration.a should be a string."),
+    );
   });
 
   it("should format the types of the properties in linear time", () => {
@@ -190,11 +198,11 @@ describe("ValidationError", () => {
       1,
     );
 
-    expect(message).toContain("object { x?, y?, … }");
+    assert.ok(message.includes("object { x?, y?, … }"), message);
   });
 
   it("should format required names that are properties of Object.prototype", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           type: "object",
@@ -202,8 +210,8 @@ describe("ValidationError", () => {
           properties: { a: { type: "string" } },
         },
         1,
-      ),
-    ).toContain("object { constructor, a?: string, … }");
+      ).includes("object { constructor, a?: string, … }"),
+    );
   });
 
   it("should not nest the errors of sibling items in each other", () => {
@@ -226,11 +234,14 @@ describe("ValidationError", () => {
       { list: Array.from({ length }, () => true) },
     );
 
-    expect(message).toContain("configuration should be one of these:");
-    expect(message).toContain("more errors");
+    assert.ok(
+      message.includes("configuration should be one of these:"),
+      message,
+    );
+    assert.ok(message.includes("more errors"), message);
   });
 
-  it("should only format the children that can be duplicates", () => {
+  it("should only format the children that can be duplicates", (t) => {
     /** @type {EXPECTED_ANY} */
     const item = { type: "object", properties: {} };
 
@@ -247,7 +258,7 @@ describe("ValidationError", () => {
         { type: "string" },
       ],
     };
-    const formatValidationError = jest.spyOn(
+    const formatValidationError = t.mock.method(
       ValidationError.prototype,
       "formatValidationError",
     );
@@ -258,9 +269,9 @@ describe("ValidationError", () => {
       });
 
       // Only the listed errors are formatted, not every one of the 5000
-      expect(formatValidationError.mock.calls.length).toBeLessThan(500);
+      t.assert.ok(formatValidationError.mock.callCount() < 500);
     } finally {
-      formatValidationError.mockRestore();
+      formatValidationError.mock.restore();
     }
   });
 
@@ -278,7 +289,10 @@ describe("ValidationError", () => {
       true,
     );
 
-    expect(message.match(/configuration should be a string/g)).toHaveLength(1);
+    assert.strictEqual(
+      message.match(/configuration should be a string/g).length,
+      1,
+    );
   });
 
   it("should not throw on a value that cannot be serialized", () => {
@@ -288,7 +302,10 @@ describe("ValidationError", () => {
       { x: { value: new Object(BigInt(1)) } },
     );
 
-    expect(message).toContain('boolean schema is false ("[Unserializable]")');
+    assert.ok(
+      message.includes('boolean schema is false ("[Unserializable]")'),
+      message,
+    );
   });
 
   it("should keep the first of the same child error passed twice", () => {
@@ -318,11 +335,11 @@ describe("ValidationError", () => {
       );
     });
 
-    expect(message).toContain("configuration should be a string.");
+    assert.ok(message.includes("configuration should be a string."), message);
   });
 
   it("should find an $id in a definition named like a keyword", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           type: "object",
@@ -330,12 +347,12 @@ describe("ValidationError", () => {
           definitions: { const: { $id: "#item", type: "string" } },
         },
         1,
-      ),
-    ).toContain("object { a?: string, … }");
+      ).includes("object { a?: string, … }"),
+    );
   });
 
   it("should resolve a $ref against the base URI of the schema it is in", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           $id: "https://example.com/root.json",
@@ -351,8 +368,8 @@ describe("ValidationError", () => {
           },
         },
         { list: 1 },
-      ),
-    ).toContain("configuration.list should be an array:\n   [string, ...]");
+      ).includes("configuration.list should be an array:\n   [string, ...]"),
+    );
   });
 
   it("should not expand an intersection of shared definitions to name a property type", () => {
@@ -371,7 +388,7 @@ describe("ValidationError", () => {
 
     definitions[`d${depth}`] = { type: "string" };
 
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           type: "object",
@@ -382,40 +399,45 @@ describe("ValidationError", () => {
           definitions,
         },
         1,
-      ),
-    ).toContain("object { a?: string & string, b?, … }");
+      ).includes("object { a?: string & string, b?, … }"),
+    );
   });
 });
 
 describe("validate", () => {
   it("should validate with another schema object that has the same $id", () => {
-    expect(() =>
-      validate({ $id: "same-id", type: "object" }, {}),
-    ).not.toThrow();
-    expect(() =>
-      validate({ $id: "same-id", type: "object" }, {}),
-    ).not.toThrow();
-    expect(
-      getValidationMessage({ $id: "same-id", type: "string" }, 1),
-    ).toContain("configuration should be a string.");
+    validate({ $id: "same-id", type: "object" }, {});
+    validate({ $id: "same-id", type: "object" }, {});
+    assert.ok(
+      getValidationMessage({ $id: "same-id", type: "string" }, 1).includes(
+        "configuration should be a string.",
+      ),
+    );
     // The last one is registered under the $id, for a ref to it
-    expect(() => validate({ $ref: "same-id" }, "a")).not.toThrow();
-    expect(getValidationMessage({ $ref: "same-id" }, 1)).toContain(
-      "configuration should be a string.",
+    validate({ $ref: "same-id" }, "a");
+    assert.ok(
+      getValidationMessage({ $ref: "same-id" }, 1).includes(
+        "configuration should be a string.",
+      ),
     );
   });
 
-  it("should check the holes of a sparse array with a precompiled check", () => {
+  it("should check the holes of a sparse array with a precompiled check", (t) => {
     // eslint-disable-next-line no-sparse-arrays
     const options = [{}, , {}];
-    const check = jest.fn(
+    const check = t.mock.fn(
       (value) => typeof value === "object" && value !== null,
     );
 
-    expect(
-      getMessage(() => validate({ type: "object" }, options, undefined, check)),
-    ).toContain("configuration[1] should be an object:");
-    expect(check).toHaveBeenCalledWith(undefined);
+    t.assert.ok(
+      getMessage(() =>
+        validate({ type: "object" }, options, undefined, check),
+      ).includes("configuration[1] should be an object:"),
+    );
+    t.assert.deepStrictEqual(
+      check.mock.calls.map((call) => call.arguments),
+      [[{}], [undefined]],
+    );
   });
 
   it("should not replace an error thrown while validating with a missing ref error", () => {
@@ -447,24 +469,26 @@ describe("validate", () => {
       error = err;
     }
 
-    expect(error).toBe(getterError);
+    assert.strictEqual(error, getterError);
   });
 
   it("should only resolve schemas with a JSON pointer", () => {
     const schema = { type: "object", properties: { a: { $ref: "#/type" } } };
 
-    expect(
+    assert.strictEqual(
       new ValidationError([], schema).getSchemaPart("#/type"),
-    ).toBeUndefined();
-    expect(
+      undefined,
+    );
+    assert.strictEqual(
       new ValidationError([], { definitions: { No: false } }).getSchemaPart(
         "#/definitions/No",
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it("should resolve a percent-encoded JSON pointer", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         {
           type: "object",
@@ -472,15 +496,16 @@ describe("validate", () => {
           definitions: { "Name x": { type: "string" } },
         },
         1,
-      ),
-    ).toContain("object { a?: string, … }");
+      ).includes("object { a?: string, … }"),
+    );
 
     const schema = { definitions: { "a/b": { type: "string" } } };
 
     // A whole fragment percent-encoded, `~1` is only decoded after the pointer is split
-    expect(
+    assert.strictEqual(
       new ValidationError([], schema).getSchemaPart("#%2Fdefinitions%2Fa~1b"),
-    ).toBe(schema.definitions["a/b"]);
+      schema.definitions["a/b"],
+    );
   });
 
   it("should keep an anchor in its own document", () => {
@@ -497,8 +522,9 @@ describe("validate", () => {
     };
     const error = new ValidationError([], schema);
 
-    expect(error.getSchemaPart("#item")).toBe(schema.definitions.Item);
-    expect(error.getSchemaPart("https://example.com/other.json#item")).toBe(
+    assert.strictEqual(error.getSchemaPart("#item"), schema.definitions.Item);
+    assert.strictEqual(
+      error.getSchemaPart("https://example.com/other.json#item"),
       schema.definitions.Other.definitions.Item,
     );
   });
@@ -509,14 +535,17 @@ describe("validate", () => {
       properties: { name: { $ref: "https://example.com/name.json" } },
     };
 
-    expect(
-      getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
-    ).toContain(
-      'configuration does not match the schema. It refers to the schema "https://example.com/name.json", which cannot be loaded to tell what is wrong.',
+    assert.ok(
+      getMessage(() =>
+        validate(schema, { name: 1 }, undefined, () => false),
+      ).includes(
+        'configuration does not match the schema. It refers to the schema "https://example.com/name.json", which cannot be loaded to tell what is wrong.',
+      ),
     );
     // Without a check an unresolvable ref is a mistake in the schema
-    expect(() => validate(schema, { name: 1 })).toThrow(
-      "can't resolve reference",
+    assert.throws(
+      () => validate(schema, { name: 1 }),
+      /can't resolve reference/,
     );
   });
 
@@ -549,12 +578,12 @@ describe("validate", () => {
       };
       const check = await getCheck(schema);
 
-      expect(() =>
-        validate(schema, { name: "a" }, undefined, check),
-      ).not.toThrow();
-      expect(
-        getMessage(() => validate(schema, { name: 1 }, undefined, check)),
-      ).toContain("configuration.name should be a string.");
+      validate(schema, { name: "a" }, undefined, check);
+      assert.ok(
+        getMessage(() =>
+          validate(schema, { name: 1 }, undefined, check),
+        ).includes("configuration.name should be a string."),
+      );
     });
 
     it("should report a ref to a file that cannot be read", () => {
@@ -564,9 +593,11 @@ describe("validate", () => {
         properties: { name: { $ref: "./missing.json" } },
       };
 
-      expect(
-        getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
-      ).toContain("It refers to the schema");
+      assert.ok(
+        getMessage(() =>
+          validate(schema, { name: 1 }, undefined, () => false),
+        ).includes("It refers to the schema"),
+      );
 
       let error;
 
@@ -576,8 +607,8 @@ describe("validate", () => {
         error = err;
       }
 
-      expect(error.missingRef).toMatch(/missing\.json$/);
-      expect(error.cause.code).toBe("ENOENT");
+      assert.match(error.missingRef, /missing\.json$/, error.missingRef);
+      assert.strictEqual(error.cause.code, "ENOENT");
     });
 
     it("should report a ref into a file that does not have the target", () => {
@@ -592,8 +623,9 @@ describe("validate", () => {
         properties: { name: { $ref: "./definitions.json#/definitions/Name" } },
       };
 
-      expect(() => validate(schema, { name: 1 })).toThrow(
-        "can't resolve reference",
+      assert.throws(
+        () => validate(schema, { name: 1 }),
+        /can't resolve reference/,
       );
     });
 
@@ -606,9 +638,11 @@ describe("validate", () => {
         properties: { name: { $ref: "./never.json" } },
       };
 
-      expect(
-        getMessage(() => validate(schema, { name: 1 }, undefined, () => false)),
-      ).toContain("configuration.name boolean schema is false");
+      assert.ok(
+        getMessage(() =>
+          validate(schema, { name: 1 }, undefined, () => false),
+        ).includes("configuration.name boolean schema is false"),
+      );
     });
   });
 });
@@ -620,9 +654,10 @@ describe("ValidationError internals", () => {
 
     string.not = schema;
 
-    expect(() =>
-      new ValidationError([], { type: "object" }).formatSchema(schema),
-    ).not.toThrow();
+    assert.strictEqual(
+      typeof new ValidationError([], { type: "object" }).formatSchema(schema),
+      "string",
+    );
   });
 
   const schema = {
@@ -640,19 +675,24 @@ describe("ValidationError internals", () => {
   const error = new ValidationError([], schema);
 
   it("should not resolve what is not there", () => {
-    expect(error.getSchemaPart("#/definitions/Name/type/x")).toBeUndefined();
-    expect(error.getSchemaPart("#/definitions/Missing")).toBeUndefined();
-    expect(
+    assert.strictEqual(
+      error.getSchemaPart("#/definitions/Name/type/x"),
+      undefined,
+    );
+    assert.strictEqual(error.getSchemaPart("#/definitions/Missing"), undefined);
+    assert.strictEqual(
       error.getSchemaPart("https://example.com/missing.json#/a"),
-    ).toBeUndefined();
+      undefined,
+    );
     // Not a valid percent-encoding
-    expect(error.getSchemaPart("#%E0%A4%A")).toBeUndefined();
+    assert.strictEqual(error.getSchemaPart("#%E0%A4%A"), undefined);
   });
 
   it("should resolve a ref against a relative base", () => {
     const { Other } = schema.definitions.Relative.definitions;
 
-    expect(error.getSchemaPart(Other.$ref, Other)).toBe(
+    assert.strictEqual(
+      error.getSchemaPart(Other.$ref, Other),
       schema.definitions.Other,
     );
   });
@@ -660,44 +700,54 @@ describe("ValidationError internals", () => {
   it("should stop following refs at an unresolved ref and at a cycle", () => {
     const unresolved = { $ref: "#/definitions/Missing" };
 
-    expect(error.resolveRefs(unresolved)).toBe(unresolved);
-    expect(error.resolveRefs(schema.definitions.Loop)).toBe(
+    assert.strictEqual(error.resolveRefs(unresolved), unresolved);
+    assert.strictEqual(
+      error.resolveRefs(schema.definitions.Loop),
       schema.definitions.Back,
     );
   });
 
   it("should count the parts of a type", () => {
-    expect(error.countTypeParts(true)).toBe(1);
-    expect(error.countTypeParts({ oneOf: [{ type: "string" }] })).toBe(1);
-    expect(
+    assert.strictEqual(error.countTypeParts(true), 1);
+    assert.strictEqual(
+      error.countTypeParts({ oneOf: [{ type: "string" }] }),
+      1,
+    );
+    assert.strictEqual(
       error.countTypeParts({ anyOf: [{ type: "string" }, { type: "number" }] }),
-    ).toBe(1);
-    expect(error.countTypeParts({ $ref: "#/definitions/Missing" })).toBe(1);
-    expect(
+      1,
+    );
+    assert.strictEqual(
+      error.countTypeParts({ $ref: "#/definitions/Missing" }),
+      1,
+    );
+    assert.strictEqual(
       error.countTypeParts({
         allOf: [{ $ref: "#/definitions/Name" }, { $ref: "#/definitions/Name" }],
       }),
-    ).toBe(2);
-    expect(
+      2,
+    );
+    assert.strictEqual(
       error.countTypeParts({
         if: { type: "string" },
         // eslint-disable-next-line unicorn/no-thenable
         then: { minLength: 1 },
         else: { not: { type: "number" } },
       }),
-    ).toBe(3);
+      3,
+    );
     // A cycle is formatted as "(recursive)", one part
-    expect(error.countTypeParts(schema.definitions.Loop)).toBe(1);
+    assert.strictEqual(error.countTypeParts(schema.definitions.Loop), 1);
   });
 
   it("should stringify a bigint", () => {
-    expect(
+    assert.ok(
       getValidationMessage(
         { type: "object", properties: { x: false } },
         // eslint-disable-next-line no-undef, new-cap
         { x: BigInt(1) },
-      ),
-    ).toContain('"data": "1n"');
+      ).includes('"data": "1n"'),
+    );
   });
 
   it("should only remove the duplicates among the children at the same path", () => {
@@ -738,21 +788,20 @@ describe("ValidationError internals", () => {
       );
     });
 
-    expect(message.match(/configuration\.a should be a string/g)).toHaveLength(
+    assert.strictEqual(
+      message.match(/configuration\.a should be a string/g).length,
       1,
     );
-    expect(message).toContain("configuration.b should be a string");
+    assert.ok(message.includes("configuration.b should be a string"), message);
   });
 });
 
 describe("validate with a precompiled check", () => {
-  it("should not run ajv when every item of an array passes the check", () => {
-    const check = jest.fn(() => true);
+  it("should not run ajv when every item of an array passes the check", (t) => {
+    const check = t.mock.fn(() => true);
 
-    expect(() =>
-      validate({ type: "object" }, [{}, {}], undefined, check),
-    ).not.toThrow();
-    expect(check).toHaveBeenCalledTimes(2);
+    validate({ type: "object" }, [{}, {}], undefined, check);
+    t.assert.strictEqual(check.mock.callCount(), 2);
   });
 
   it("should give up loading a chain of too many files", () => {
@@ -774,7 +823,7 @@ describe("validate with a precompiled check", () => {
         $ref: "./0.json",
       };
 
-      expect(() => validate(schema, 1)).toThrow("can't resolve reference");
+      assert.throws(() => validate(schema, 1), /can't resolve reference/);
     } finally {
       for (const name of fs.readdirSync(dir)) {
         fs.unlinkSync(path.join(dir, name));

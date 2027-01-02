@@ -53,7 +53,7 @@ const IS_NUMERIC = /^-?\d+$/;
 
 /**
  * @param {string} value value
- * @returns {value is number} true when is number, otherwise false
+ * @returns {boolean} true when is number, otherwise false
  */
 function isNumeric(value) {
   return IS_NUMERIC.test(value);
@@ -1967,14 +1967,10 @@ class ValidationError extends Error {
       }
       case "enum": {
         const { parentSchema } = error;
+        const values =
+          parentSchema && /** @type {Schema} */ (parentSchema).enum;
 
-        if (
-          parentSchema &&
-          /** @type {Schema} */
-          (parentSchema).enum &&
-          /** @type {Schema} */
-          (parentSchema).enum.length === 1
-        ) {
+        if (values && values.length === 1) {
           return `${instancePath} should be ${this.getSchemaPartText(
             parentSchema,
             false,
