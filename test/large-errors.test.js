@@ -2,13 +2,10 @@ import assert from "assert";
 import { describe, it } from "node:test";
 import { validate } from "../src";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 /**
  * @param {object} schema schema
  * @param {object} options options
- * @returns {Error & { errors: EXPECTED_ANY[] }} thrown error
+ * @returns {Error & { errors: import("../src/validate").SchemaUtilErrorObject[] }} thrown error
  */
 function getError(schema, options) {
   try {

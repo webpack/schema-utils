@@ -8,9 +8,6 @@ import {
   validate,
 } from "../src/index";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 import schemaTitleBrone from "./fixtures/schema-title-broken.json";
 import schemaTitle from "./fixtures/schema-title.json";
 import schema from "./fixtures/schema.json";
@@ -24,7 +21,7 @@ describe("api", () => {
    * Loads a fresh copy of `schema-utils`, as if the process had been started with
    * `process.env.SKIP_VALIDATION` set to `value` - the variable is read when the module is loaded.
    * @param {string | undefined} value value of `process.env.SKIP_VALIDATION`
-   * @param {(api: EXPECTED_ANY) => void} fn receives the freshly loaded module
+   * @param {(api: typeof import("../src/index")) => void} fn receives the freshly loaded module
    * @returns {void}
    */
   function withSkipValidation(value, fn) {

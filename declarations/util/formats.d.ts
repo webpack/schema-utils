@@ -22,18 +22,18 @@ export type TimeOptions = {
    */
   applyTimeZone: boolean;
 };
-/** @type {Record<string, (a: any, b: any) => number | undefined>} */
+/** @type {Record<string, (a: unknown, b: unknown) => number | undefined>} */
 declare const comparators: Record<
   string,
-  (a: any, b: any) => number | undefined
+  (a: unknown, b: unknown) => number | undefined
 >;
 /**
- * @param {Record<string, any>} formats formats of `ajv-formats`
- * @returns {Record<string, any>} the formats with the exact comparators
+ * @param {Record<string, import("ajv").Format>} formats formats of `ajv-formats`
+ * @returns {Record<string, import("ajv").Format>} the formats with the exact comparators
  */
 declare function withComparators(
-  formats: Record<string, any>,
-): Record<string, any>;
+  formats: Record<string, import("ajv").Format>,
+): Record<string, import("ajv").Format>;
 /**
  * Registers the formats of `ajv-formats` with the exact comparators.
  * @param {import("ajv").default} ajv ajv

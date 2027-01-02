@@ -26,12 +26,9 @@ function remove(target) {
   }
 }
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 /**
- * @param {EXPECTED_ANY} schema schema
- * @param {EXPECTED_ANY} value value
+ * @param {import("../src/validate").Schema} schema schema
+ * @param {unknown} value value
  * @returns {string | undefined} message of the error, undefined when the value is valid
  */
 function getMessage(schema, value) {
@@ -49,8 +46,8 @@ function getMessage(schema, value) {
 }
 
 /**
- * @param {EXPECTED_ANY} schema schema
- * @returns {Promise<(value: EXPECTED_ANY) => boolean>} precompiled check
+ * @param {import("../src/validate").Schema} schema schema
+ * @returns {Promise<(value: unknown) => boolean>} precompiled check
  */
 async function getCheck(schema) {
   return load(await precompile(schema));
@@ -454,7 +451,7 @@ describe("precompile", () => {
 
   /**
    * @param {string} file path of the check
-   * @returns {(value: EXPECTED_ANY) => boolean} check
+   * @returns {(value: unknown) => boolean} check
    */
   function loadFile(file) {
     return load(fs.readFileSync(file, "utf8"));
@@ -642,7 +639,7 @@ describe("precompile", () => {
         },
       },
     };
-    /** @type {Record<string, EXPECTED_ANY>} */
+    /** @type {Record<string, unknown>} */
     const files = {
       "https://example.com/schemas/nested/value.json": { type: "string" },
       "https://example.com/schemas/value.json": { type: "number" },

@@ -1,12 +1,10 @@
-/* eslint-disable jsdoc/reject-any-type */
-
 /**
  * Deep equality with the answers of `fast-deep-equal`, which `ajv` compares with.
  *
  * WHY: a minified check gets this function by its source, so it must use nothing declared outside
  * it. The one of `fast-deep-equal` does since 3.1.5, and coverage counters would as well.
- * @param {any} a a value
- * @param {any} b another value
+ * @param {unknown} a a value
+ * @param {unknown} b another value
  * @returns {boolean} whether both are equal
  */
 /* istanbul ignore next */
@@ -20,28 +18,34 @@ function equal(a, b) {
 
   if (a.constructor !== b.constructor) return false;
 
+  const objectA = /** @type {Record<string, unknown>} */ (a);
+  const objectB = /** @type {Record<string, unknown>} */ (b);
+
   if (Array.isArray(a)) {
-    if (a.length !== b.length) return false;
+    if (a.length !== objectB.length) return false;
 
     for (let i = 0; i < a.length; i++) {
-      if (!equal(a[i], b[i])) return false;
+      if (!equal(a[i], objectB[i])) return false;
     }
 
     return true;
   }
 
   if (a.constructor === RegExp) {
-    return a.source === b.source && a.flags === b.flags;
+    return objectA.source === objectB.source && objectA.flags === objectB.flags;
   }
 
   // A value with its own conversion, as a `Date`, is compared by it
   for (const name of ["valueOf", "toString"]) {
     if (
-      a[name] !== /** @type {any} */ (Object.prototype)[name] &&
-      typeof a[name] === "function" &&
-      typeof b[name] === "function"
+      objectA[name] !==
+        /** @type {Record<string, unknown>} */ (
+          /** @type {unknown} */ (Object.prototype)
+        )[name] &&
+      typeof objectA[name] === "function" &&
+      typeof objectB[name] === "function"
     ) {
-      return a[name]() === b[name]();
+      return objectA[name]() === objectB[name]();
     }
   }
 
@@ -52,7 +56,7 @@ function equal(a, b) {
   for (const key of keys) {
     if (
       !Object.prototype.hasOwnProperty.call(b, key) ||
-      !equal(a[key], b[key])
+      !equal(objectA[key], objectB[key])
     ) {
       return false;
     }

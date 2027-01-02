@@ -5,7 +5,6 @@ export type ValidationErrorConfiguration =
   import("./validate").ValidationErrorConfiguration;
 export type PostFormatter = import("./validate").PostFormatter;
 export type SchemaUtilErrorObject = import("./validate").SchemaUtilErrorObject;
-export type EXPECTED_ANY = any;
 export type ParentError = {
   /**
    * error

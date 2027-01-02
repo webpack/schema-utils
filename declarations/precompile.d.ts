@@ -6,7 +6,6 @@ export type Ajv = import("ajv").default;
 export type AnySchemaObject = import("ajv").AnySchemaObject;
 export type KeywordCxt = import("ajv").KeywordCxt;
 export type Schema = import("./validate").Schema;
-export type EXPECTED_ANY = any;
 export type RefTargets = {
   /**
    * targets below, by segment

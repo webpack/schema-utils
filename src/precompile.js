@@ -6,9 +6,6 @@
 /** @typedef {import("./validate").Schema} Schema */
 /* eslint-enable webpack/prefer-import-tag */
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 // Compiles a schema into a standalone check, a module exporting `(value) => boolean` that
 // `validate` takes as its fourth argument, so a valid value never loads `ajv`.
 //
@@ -209,17 +206,19 @@ function createRefTargets() {
 /**
  * Adds the JSON pointer of every `$ref` in a schema to the targets. A pointer is taken for every
  * document, an extra subtree kept where a pointer matches one that is not its target is harmless.
- * @param {EXPECTED_ANY} schema schema
+ * @param {unknown} schema schema
  * @param {RefTargets} targets targets to add to
  * @returns {RefTargets} targets
  */
 function collectRefTargets(schema, targets) {
-  /** @type {Set<EXPECTED_ANY>} */
+  /** @type {Set<unknown>} */
   const seen = new Set();
   const stack = [schema];
 
   while (stack.length > 0) {
-    const node = stack.pop();
+    const node = /** @type {Record<string, unknown> | undefined} */ (
+      stack.pop()
+    );
 
     if (!node || typeof node !== "object" || seen.has(node)) {
       continue;
@@ -286,11 +285,12 @@ function childTargets(targets, key) {
 
 /**
  * Keeps the parts of a value that is not a schema that `$ref`s point into.
- * @param {EXPECTED_ANY} value value
+ * @template T
+ * @param {T} value value
  * @param {RefTargets[]} targets targets in the value
  * @param {Set<string>} keywords validation keywords
  * @param {RefTargets} documentTargets targets of a whole document, for a schema with an `$id`
- * @returns {EXPECTED_ANY} the parts of the value
+ * @returns {T} the parts of the value
  */
 function keepRefTargets(value, targets, keywords, documentTargets) {
   if (targets.some((target) => target.target)) {
@@ -303,28 +303,27 @@ function keepRefTargets(value, targets, keywords, documentTargets) {
     return value;
   }
 
-  /** @type {Record<string, EXPECTED_ANY>} */
-  const result = Array.isArray(value) ? [] : {};
+  const node = /** @type {Record<string, unknown>} */ (value);
+
+  /** @type {Record<string, unknown>} */
+  const result = Array.isArray(value)
+    ? /** @type {Record<string, unknown>} */ (/** @type {unknown} */ ([]))
+    : {};
 
   for (const key of Object.keys(value)) {
     const inner = childTargets(targets, key);
 
     if (inner.length > 0) {
-      result[key] = keepRefTargets(
-        value[key],
-        inner,
-        keywords,
-        documentTargets,
-      );
+      result[key] = keepRefTargets(node[key], inner, keywords, documentTargets);
     }
   }
 
   // Ajv resolves a JSON pointer against the `$id`s it passes through
-  if (!Array.isArray(value) && typeof value.$id === "string") {
-    result.$id = value.$id;
+  if (!Array.isArray(value) && typeof node.$id === "string") {
+    result.$id = node.$id;
   }
 
-  return result;
+  return /** @type {T} */ (result);
 }
 
 /**
@@ -333,11 +332,12 @@ function keepRefTargets(value, targets, keywords, documentTargets) {
  *
  * WHY: the generated code embeds the parts of the schema its error objects point to, so the
  * annotations would only make the module bigger and slower to load.
- * @param {EXPECTED_ANY} schema schema
+ * @template T
+ * @param {T} schema schema
  * @param {Set<string>} keywords validation keywords
  * @param {RefTargets} documentTargets the JSON pointers `$ref`s point to
  * @param {RefTargets[]=} parentTargets targets in this schema, from the documents it is in
- * @returns {EXPECTED_ANY} schema without the annotations
+ * @returns {T} schema without the annotations
  */
 function stripAnnotations(
   schema,
@@ -349,19 +349,21 @@ function stripAnnotations(
     return schema;
   }
 
+  const node = /** @type {Record<string, unknown>} */ (schema);
+
   // A schema with an `$id` is a document of its own, its `$ref`s point from its root
   const targets =
-    typeof schema.$id === "string" &&
-    !schema.$id.startsWith("#") &&
+    typeof node.$id === "string" &&
+    !node.$id.startsWith("#") &&
     !parentTargets.includes(documentTargets)
       ? [...parentTargets, documentTargets]
       : parentTargets;
 
-  /** @type {Record<string, EXPECTED_ANY>} */
+  /** @type {Record<string, unknown>} */
   const result = {};
 
   for (const key of Object.keys(schema)) {
-    const value = schema[key];
+    const value = node[key];
     const inner = childTargets(targets, key);
 
     if (!keywords.has(key)) {
@@ -388,15 +390,16 @@ function stripAnnotations(
       value &&
       typeof value === "object"
     ) {
-      /** @type {Record<string, EXPECTED_ANY>} */
+      /** @type {Record<string, unknown>} */
       const map = {};
+      const schemas = /** @type {Record<string, unknown>} */ (value);
 
-      for (const name of Object.keys(value)) {
+      for (const name of Object.keys(schemas)) {
         // A `dependencies` entry is either a schema or an array of property names
-        map[name] = Array.isArray(value[name])
-          ? value[name]
+        map[name] = Array.isArray(schemas[name])
+          ? schemas[name]
           : stripAnnotations(
-              value[name],
+              schemas[name],
               keywords,
               documentTargets,
               childTargets(inner, name),
@@ -414,7 +417,7 @@ function stripAnnotations(
     }
   }
 
-  return result;
+  return /** @type {T} */ (result);
 }
 
 /**
@@ -432,8 +435,8 @@ async function loadFileSchema(uri) {
   const { readFileSync } = require("fs");
   const { fileURLToPath } = require("url");
 
-  return require("./util/json").default(
-    readFileSync(fileURLToPath(uri), "utf8"),
+  return /** @type {AnySchemaObject} */ (
+    require("./util/json").default(readFileSync(fileURLToPath(uri), "utf8"))
   );
 }
 
@@ -446,7 +449,7 @@ async function loadFileSchema(uri) {
  * @returns {Promise<string>} code without error objects, minified
  */
 async function minify(code, esm) {
-  /** @type {(code: string, options: Record<string, EXPECTED_ANY>) => Promise<string> | string} */
+  /** @type {(code: string, options: Record<string, unknown>) => Promise<string> | string} */
   let minifyWith;
 
   // webpack's own minifier, which writes what terser writes without loading it - the packages

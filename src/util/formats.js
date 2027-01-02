@@ -13,8 +13,6 @@
 // fraction of a second digit by digit, and return `undefined` for anything that is not a valid
 // string of the format, like the other comparators of `ajv-formats` do.
 
-/* eslint-disable jsdoc/reject-any-type */
-
 /**
  * @typedef {object} Instant
  * @property {number} seconds whole seconds, since the Unix epoch for a date-time or since midnight for a time
@@ -184,7 +182,7 @@ function compareInstants(a, b) {
 
 /**
  * @param {(str: string) => Instant | undefined} parse parser
- * @returns {(a: any, b: any) => number | undefined} comparator
+ * @returns {(a: unknown, b: unknown) => number | undefined} comparator
  */
 function createCompare(parse) {
   return (a, b) => {
@@ -203,7 +201,7 @@ function createCompare(parse) {
   };
 }
 
-/** @type {Record<string, (a: any, b: any) => number | undefined>} */
+/** @type {Record<string, (a: unknown, b: unknown) => number | undefined>} */
 const comparators = {
   time: createCompare((str) =>
     parseTime(str, { requireTimeZone: true, applyTimeZone: true }),
@@ -218,16 +216,19 @@ const comparators = {
 };
 
 /**
- * @param {Record<string, any>} formats formats of `ajv-formats`
- * @returns {Record<string, any>} the formats with the exact comparators
+ * @param {Record<string, import("ajv").Format>} formats formats of `ajv-formats`
+ * @returns {Record<string, import("ajv").Format>} the formats with the exact comparators
  */
 function withComparators(formats) {
   // Without a prototype, like the formats of `ajv`: a format named by `$data` can be `valueOf`
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, import("ajv").Format>} */
   const result = Object.assign(Object.create(null), formats);
 
   for (const name of Object.keys(comparators)) {
-    result[name] = { ...result[name], compare: comparators[name] };
+    result[name] = {
+      .../** @type {import("ajv").FormatDefinition<string>} */ (result[name]),
+      compare: comparators[name],
+    };
   }
 
   return result;

@@ -284,7 +284,7 @@ describe("precompile", () => {
     });
 
     it("should minify with webpack's SourceProcessor where it has one", async () => {
-      /** @type {Record<string, EXPECTED_ANY>[]} */
+      /** @type {Record<string, unknown>[]} */
       const runs = [];
 
       await withWebpack(
@@ -294,7 +294,7 @@ describe("precompile", () => {
               SourceProcessor: class {
                 /**
                  * @param {string} code code
-                 * @param {Record<string, EXPECTED_ANY>} options options
+                 * @param {Record<string, unknown>} options options
                  * @returns {{ code: string }} the code
                  */
                 process(code, options) {
@@ -327,7 +327,7 @@ describe("precompile", () => {
     it("should apply webpack's compression and mangle plugins where it has them", async () => {
       const compressionPlugin = { option: "compress" };
       const manglePlugin = { option: "mangle" };
-      /** @type {EXPECTED_ANY[]} */
+      /** @type {unknown[]} */
       const used = [];
 
       await withWebpack(
@@ -338,7 +338,7 @@ describe("precompile", () => {
               manglePlugin,
               SourceProcessor: class {
                 /**
-                 * @param {EXPECTED_ANY} plugin plugin
+                 * @param {unknown} plugin plugin
                  * @returns {this} this
                  */
                 use(plugin) {

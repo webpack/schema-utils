@@ -2,7 +2,6 @@ export type JSONSchema4 = import("json-schema").JSONSchema4;
 export type JSONSchema6 = import("json-schema").JSONSchema6;
 export type JSONSchema7 = import("json-schema").JSONSchema7;
 export type ErrorObject = import("ajv").ErrorObject;
-export type EXPECTED_ANY = any;
 export type ExtendedSchema = {
   /**
    * format minimum
@@ -88,7 +87,9 @@ export type ErrorPathNode = {
    */
   size: number;
 };
-export type PrecompiledCheck = (value: EXPECTED_ANY) => boolean;
+export type PrecompiledCheck = {
+  check(value: unknown): boolean;
+}["check"];
 /**
  * @param {Schema} schema schema
  * @param {object[] | object} options options

@@ -4,11 +4,11 @@ export = runtime;
  * - `ucs2length` is the string length in code points for `minLength` and `maxLength`
  * - `uri` is the URI parser for `$ref` to an `$id`
  * - `formats` are the formats of `ajv-formats` for `format`, with the exact comparators of `util/formats.js`
- * @type {{ equal: (a: any, b: any) => boolean, ucs2length: (str: string) => number, uri: any, formats: Record<string, any> }}
+ * @type {{ equal: (a: unknown, b: unknown) => boolean, ucs2length: (str: string) => number, uri: import("ajv/dist/types").UriResolver, formats: Record<string, import("ajv").Format> }}
  */
 declare const runtime: {
-  equal: (a: any, b: any) => boolean;
+  equal: (a: unknown, b: unknown) => boolean;
   ucs2length: (str: string) => number;
-  uri: any;
-  formats: Record<string, any>;
+  uri: import("ajv/dist/types").UriResolver;
+  formats: Record<string, import("ajv").Format>;
 };

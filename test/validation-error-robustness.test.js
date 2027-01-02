@@ -9,9 +9,6 @@ import { ValidationError, validate } from "../src/index";
 
 import { getCheck } from "./helpers/precompiled";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 /**
  * @param {() => void} fn function expected to throw a `ValidationError`
  * @returns {string} message of the error
@@ -31,8 +28,8 @@ function getMessage(fn) {
 }
 
 /**
- * @param {EXPECTED_ANY} schema schema
- * @param {EXPECTED_ANY} value value
+ * @param {import("../src/validate").Schema} schema schema
+ * @param {unknown} value value
  * @returns {string} message of the error
  */
 function getValidationMessage(schema, value) {
@@ -177,7 +174,7 @@ describe("ValidationError", () => {
   });
 
   it("should format the types of the properties in linear time", () => {
-    /** @type {Record<string, EXPECTED_ANY>} */
+    /** @type {Record<string, unknown>} */
     const definitions = {};
     const depth = 40;
 
@@ -242,7 +239,7 @@ describe("ValidationError", () => {
   });
 
   it("should only format the children that can be duplicates", (t) => {
-    /** @type {EXPECTED_ANY} */
+    /** @type {{ type: string, properties: Record<string, { type: string, description: string }> }} */
     const item = { type: "object", properties: {} };
 
     for (let i = 0; i < 50; i++) {
@@ -321,7 +318,7 @@ describe("ValidationError", () => {
     const message = getMessage(() => {
       throw new ValidationError(
         [
-          /** @type {EXPECTED_ANY} */ ({
+          /** @type {import("../src/validate").SchemaUtilErrorObject} */ ({
             keyword: "anyOf",
             instancePath: "",
             schemaPath: "#/anyOf",
@@ -373,7 +370,7 @@ describe("ValidationError", () => {
   });
 
   it("should not expand an intersection of shared definitions to name a property type", () => {
-    /** @type {Record<string, EXPECTED_ANY>} */
+    /** @type {Record<string, unknown>} */
     const definitions = {};
     const depth = 40;
 
@@ -757,7 +754,7 @@ describe("ValidationError internals", () => {
     /**
      * @param {string} instancePath instance path
      * @param {number} branch branch
-     * @returns {EXPECTED_ANY} error
+     * @returns {import("../src/validate").SchemaUtilErrorObject} error
      */
     const typeError = (instancePath, branch) => ({
       keyword: "type",
@@ -770,7 +767,7 @@ describe("ValidationError internals", () => {
     const message = getMessage(() => {
       throw new ValidationError(
         [
-          /** @type {EXPECTED_ANY} */ ({
+          /** @type {import("../src/validate").SchemaUtilErrorObject} */ ({
             keyword: "anyOf",
             instancePath: "",
             schemaPath: "#/anyOf",

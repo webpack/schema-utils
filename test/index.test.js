@@ -7,15 +7,12 @@ import { validate } from "../src";
 import schema from "./fixtures/schema.json";
 import { copy, getCheck } from "./helpers/precompiled";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
 describe("validation", () => {
   /**
    * @param {string} name name
-   * @param {Record<string, EXPECTED_ANY>} config config
+   * @param {Record<string, unknown>} config config
    * @param {({ name: string })=} options options
-   * @param {Record<string, EXPECTED_ANY>} testSchema test schema
+   * @param {Record<string, unknown>} testSchema test schema
    */
   function createSuccessTestCase(
     name,
@@ -55,7 +52,7 @@ describe("validation", () => {
 
   /**
    * @param {string} name name
-   * @param {Record<string, EXPECTED_ANY>} config config
+   * @param {Record<string, unknown>} config config
    * @param {(message: string, t: import("node:test").TestContext) => void} fn fn
    * @param {{ baseDataPath?: string }} configuration configuration
    */
@@ -3270,7 +3267,7 @@ describe("validation", () => {
   // The same URL with the single slash Node's URL parser normalizes to three
   const WEBPACK_SHORT_FILE_URL = "file:/directory/deep/tree";
 
-  /** @type {Record<string, Record<string, EXPECTED_ANY>>} */
+  /** @type {Record<string, Record<string, unknown>>} */
   const webpackAbsolutePathOptions = {
     "cache.cacheDirectory": {
       cache: { type: "filesystem", cacheDirectory: WEBPACK_FILE_URL },

@@ -1,22 +1,19 @@
 import precompile from "../../src/precompile";
 
-// eslint-disable-next-line jsdoc/reject-any-type
-/** @typedef {any} EXPECTED_ANY */
-
-/** @type {WeakMap<EXPECTED_ANY, Promise<(value: EXPECTED_ANY) => boolean>>} */
+/** @type {WeakMap<import("../../src/validate").Schema, Promise<(value: unknown) => boolean>>} */
 const cache = new WeakMap();
 
 /**
  * Loads the generated module the way a package shipping it would, with its runtime helpers from
  * the sources instead of the published `schema-utils`.
  * @param {string} code source of the module
- * @returns {(value: EXPECTED_ANY) => boolean} check
+ * @returns {(value: unknown) => boolean} check
  */
 export function load(code) {
   const module = { exports: {} };
   /**
    * @param {string} request request
-   * @returns {EXPECTED_ANY} module
+   * @returns {unknown} module
    */
   const fakeRequire = (request) => {
     if (request === "schema-utils/dist/runtime") {
@@ -33,12 +30,12 @@ export function load(code) {
     fakeRequire,
   );
 
-  return /** @type {(value: EXPECTED_ANY) => boolean} */ (module.exports);
+  return /** @type {(value: unknown) => boolean} */ (module.exports);
 }
 
 /**
- * @param {EXPECTED_ANY} schema schema
- * @returns {Promise<(value: EXPECTED_ANY) => boolean>} precompiled check of the schema
+ * @param {import("../../src/validate").Schema} schema schema
+ * @returns {Promise<(value: unknown) => boolean>} precompiled check of the schema
  */
 export function getCheck(schema) {
   let check = cache.get(schema);
@@ -64,11 +61,11 @@ export function copy(value) {
   }
 
   if (value && Object.getPrototypeOf(value) === Object.prototype) {
-    /** @type {Record<string, EXPECTED_ANY>} */
+    /** @type {Record<string, unknown>} */
     const result = {};
 
     for (const key of Object.keys(value)) {
-      result[key] = copy(/** @type {EXPECTED_ANY} */ (value)[key]);
+      result[key] = copy(/** @type {Record<string, unknown>} */ (value)[key]);
     }
 
     return /** @type {T} */ (result);
